@@ -36,8 +36,8 @@ test('changing network settings invalidates pending cache generations without er
   const resolvers=[];const catalog=createCatalog({json:()=>new Promise(resolve=>resolvers.push(resolve))},settings);
   const old=catalog.list({category:'热门'});catalog.clear();const next=catalog.list({category:'热门'});
   resolvers[0]({data:page(1,24)});await assert.rejects(old,{name:'AbortError'});assert.equal(catalog.getStatus().pending,1);
-  resolvers[1]({data:page(25,24)});const result=await next;assert.equal(result.items[0].id,25);assert.equal(catalog.getStatus().pending,0);assert.equal(catalog.getStatus().entries,1);
-  assert.equal((await catalog.list({category:'热门'})).items[0].id,25);
+  resolvers[1]({data:page(25,24)});const result=await next;assert.equal(result.items[0].id,25);assert.equal(catalog.getStatus().pending,0);assert.equal(catalog.getStatus().entries,0);
+  const fresh=catalog.list({category:'热门'});resolvers[2]({data:page(49,24)});assert.equal((await fresh).items[0].id,49);
 });
 test('navigation cancellation keeps successful pages cached but never reuses an aborted same-key promise',async()=>{
   let count=0;const resolvers=[];

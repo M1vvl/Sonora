@@ -10,7 +10,6 @@ const { readCodexScope, GRACE_MS } = require('./codex-scope.cjs');
 const { normalizeRoot } = require('./projects.cjs');
 
 const ZERO = () => ({ input: 0, cached: 0, cacheWrite: 0, output: 0, reasoning: 0, total: 0 });
-const CACHE_VERSION = 3;
 function hash(value) { return crypto.createHash('sha256').update(String(value)).digest('hex').slice(0, 24); }
 function redact(value, limit = 420) {
   return String(value || '')
@@ -57,17 +56,18 @@ function createMonitor(options = {}) {
   const now = options.now || (() => Date.now());
   const states = new Map();
   const usageIds = new Set();
-  let timer, running = false, stopped = false, refreshPromise, discoveredAt = 0, revision = 0, persistedRevision = -1;
+  let timer, running = false, stopped = false, refreshPromise, discoveredAt = 0, revision = 0;
   let codexScope = readCodexScope(codexHome),scopeIdentity = null;
   const scopeProjects = () => codexScope.projectCatalog.available ? codexScope.projectCatalog.projects : (options.projects || []);
   const scopeAssignments = () => codexScope.projectCatalog.available ? codexScope.projectCatalog.assignments : (options.projectAssignments || {});
   const scopeContext = statesById => ({projects:scopeProjects(),assignments:scopeAssignments(),now:now(),statesById});
-  let catalog = [], pricing = loadPricing(options.pricingPath);
+  let catalog = [];
+  const pricing = loadPricing(options.pricingPath);
   const diagnostics = {
     loading: false, partial: false, historyComplete: false, progress: 0, historyDays, maxFiles: Number.isFinite(maxFiles) ? maxFiles : null, maxInitialBytes,
     scopeLabel: historyDays ? `最近 ${historyDays} 日活跃的本地会话${maxInitialBytes ? `（每文件最多初读 ${(maxInitialBytes / 1048576).toFixed(1)} MiB）` : '（完整日志）'}` : 'Codex可见项目的未归档对话',
     codexHome, claudeHome, filesDiscovered: 0, filesRead: 0, bytesRead: 0,
-    filesTotal: 0, bytesTotal: 0, bytesIndexed: 0, cacheRestored: 0, cacheUpdatedAt: null,
+    filesTotal: 0, bytesTotal: 0, bytesIndexed: 0,
     unavailableIndexedLogs: 0, unavailableConversations: 0,
     malformedLines: 0, oversizedLines: 0, duplicatesSkipped: 0,
     truncatedFiles: 0, errors: [], sources: {},
@@ -93,76 +93,6 @@ function createMonitor(options = {}) {
     states.set(file, state);
     return state;
   }
-  const cacheIdentity = JSON.stringify({ codexHome, claudeHome, historyDays, maxFiles: Number.isFinite(maxFiles) ? maxFiles : null, maxInitialBytes, maxLineBytes });
-  function cachedFileAllowed(file, agent) {
-    const home = agent === 'Codex' ? codexHome : claudeHome;
-    const relative = path.relative(home, file);
-    return !relative.startsWith('..') && !path.isAbsolute(relative) && file.endsWith('.jsonl')
-      && (agent === 'Codex' ? /^sessions[\\/]/.test(relative) : /^projects[\\/]/.test(relative));
-  }
-  function restoreCache() {
-    if (!options.cachePath) return;
-    try {
-      const cached = JSON.parse(fs.readFileSync(options.cachePath, 'utf8'));
-      if (cached.version !== CACHE_VERSION || cached.identity !== cacheIdentity || !Array.isArray(cached.states)) return;
-      for (const saved of cached.states) {
-        if (!saved || !['Codex', 'Claude'].includes(saved.agent) || typeof saved.file !== 'string' || !cachedFileAllowed(saved.file, saved.agent)
-            || !Number.isSafeInteger(saved.offset) || saved.offset < 0 || !Array.isArray(saved.usage)) continue;
-        const state = makeState(saved.file, saved.agent);
-        // Explicit fields only: never serialize arbitrary log objects, tool arguments,
-        // half-read lines, raw metadata, or decoder buffers into our cache.
-        for (const key of ['offset', 'mtimeMs', 'previous', 'previousAt', 'previousInherited', 'ignoredMirror', 'id', 'title', 'model', 'priceModel', 'cwd', 'startedAt', 'updatedAt', 'status', 'rateLimits', 'contextWindow', 'partial', 'provider', 'source', 'parentThreadId', 'rootSessionId', 'isSubagent', 'archive', 'fingerprint']) {
-          if (saved[key] !== undefined) state[key] = saved[key];
-        }
-        state.canonicalPending = normalizeUsage(saved.canonicalPending || {});
-        state.events = (saved.events || []).slice(-100).map(item => ({ ...item, title: redact(item.title, 120), text: redact(item.text) }));
-        state.seen = new Set(state.events.map(item => `event:${item.id}`));
-        state.usage = saved.usage.filter(item => typeof item.key === 'string' && item.tokens && Number.isFinite(item.tokens.total)).map(item => ({
-          key: item.key, timestamp: item.timestamp, model: item.model, tokens: item.tokens, ...priceUsage(item.model, item.tokens, pricing)
-        }));
-        state.usageMap = new Map(state.usage.map(item => [item.key, item]));
-        state.identityEstablished = true;
-        for (const item of state.usage) usageIds.add(item.key);
-        state.initial = false;
-        diagnostics.cacheRestored++;
-      }
-      for (const key of ['malformedLines', 'oversizedLines', 'truncatedFiles']) diagnostics[key] = Number(cached.diagnostics?.[key]) || 0;
-      diagnostics.partial = [...states.values()].some(state => state.partial) || diagnostics.malformedLines > 0 || diagnostics.oversizedLines > 0;
-      diagnostics.cacheUpdatedAt = cached.updatedAt || null;
-      diagnostics.loading = true;
-      revision++;
-    } catch (error) {
-      if (error.code !== 'ENOENT') diagnostics.cacheWarning = '历史缓存不可用，正在重新读取原始日志';
-    }
-  }
-  async function saveCache() {
-    if (!options.cachePath || persistedRevision === revision || stopped) return;
-    const saveRevision = revision;
-    const records = [...states.values()].filter(state => !state.initial).map(state => {
-      const heldBytes = state.decoder.lastNeed ? state.decoder.lastTotal - state.decoder.lastNeed : 0;
-      const completeOffset = Math.max(0, state.offset - Buffer.byteLength(state.pending, 'utf8') - heldBytes);
-      const saved = {};
-      for (const key of ['file', 'agent', 'mtimeMs', 'previous', 'previousAt', 'previousInherited', 'ignoredMirror', 'id', 'title', 'model', 'priceModel', 'cwd', 'startedAt', 'updatedAt', 'status', 'rateLimits', 'contextWindow', 'partial', 'provider', 'source', 'parentThreadId', 'rootSessionId', 'isSubagent', 'archive', 'fingerprint']) saved[key] = state[key];
-      saved.offset = completeOffset;
-      saved.canonicalPending = state.canonicalPending;
-      saved.usage = state.usage;
-      saved.events = state.events.slice(-100);
-      return saved;
-    });
-    const updatedAt = new Date(now()).toISOString();
-    const payload = JSON.stringify({ version: CACHE_VERSION, identity: cacheIdentity, updatedAt, diagnostics: {
-      malformedLines: diagnostics.malformedLines, oversizedLines: diagnostics.oversizedLines, truncatedFiles: diagnostics.truncatedFiles
-    }, states: records });
-    const temporary = `${options.cachePath}.${process.pid}.tmp`;
-    try {
-      await fsp.mkdir(path.dirname(options.cachePath), { recursive: true });
-      await fsp.writeFile(temporary, payload, 'utf8');
-      await fsp.rename(temporary, options.cachePath);
-      diagnostics.cacheUpdatedAt = updatedAt;
-      persistedRevision = saveRevision;
-    } catch (error) { diagnostics.cacheWarning = `缓存未保存：${redact(error.code || error.message, 100)}`; }
-  }
-  restoreCache();
   async function discover() {
     const found = new Map();
     codexScope = readCodexScope(codexHome);
@@ -499,15 +429,14 @@ function createMonitor(options = {}) {
     state.updatedAt ||= stat.mtime.toISOString();
   }
   function getSnapshot() {
-    const totals = newAggregate(), today = newAggregate();
     const todayKey = dayKey(now());
-    const byModel = new Map(), daily = new Map(), owners = new Map(), ownedUsage = new Map();
+    const owners = new Map(), ownedUsage = new Map();
     const statesById=new Map([...states.values()].filter(state=>state.agent==='Codex').map(state=>[state.id,state]));
     const context=scopeContext(statesById);
     const ordered = [...states.values()].filter(state=>state.agent!=='Codex'||!codexScope.reason(state,context)).sort((a, b) => a.file.localeCompare(b.file));
     for (const state of ordered) for (const entry of state.usage) {
       // Cross-file copies have a single owner. Claude streaming copies select the
-      // final usage, while deterministic ties make rescans and cached starts stable.
+      // final usage, while deterministic ties make rescans stable.
       const previous = ownedUsage.get(entry.key);
       if (!previous || (entry.key.startsWith('claude:') && entry.tokens.total > previous.tokens.total)) {
         owners.set(entry.key, state.file); ownedUsage.set(entry.key, entry);
@@ -519,10 +448,9 @@ function createMonitor(options = {}) {
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(state);
     }
-    const dailyArray = map => [...map].sort(([a], [b]) => a.localeCompare(b)).map(([date, aggregate]) => ({ date, ...aggregate }));
     const sessions = [...groups.values()].map(group => {
       const latest = [...group].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))[0];
-      const aggregate = newAggregate(), sessionToday = newAggregate(), sessionDaily = new Map();
+      const aggregate = newAggregate(), sessionToday = newAggregate();
       const entries = group.flatMap(state => state.usage.filter(entry => owners.get(entry.key) === state.file));
       const eventMap = new Map();
       for (const state of group) for (const item of state.events) {
@@ -530,22 +458,9 @@ function createMonitor(options = {}) {
         eventMap.set(item.id, item);
       }
       for (const entry of entries) {
-        mergeUsage(aggregate, entry); mergeUsage(totals, entry);
-        const date = dayKey(entry.timestamp);
-        if (date === todayKey) { mergeUsage(today, entry); mergeUsage(sessionToday, entry); }
-        if (date) {
-          if (!sessionDaily.has(date)) sessionDaily.set(date, newAggregate());
-          if (!daily.has(date)) daily.set(date, newAggregate());
-          mergeUsage(sessionDaily.get(date), entry); mergeUsage(daily.get(date), entry);
-        }
-        if (!byModel.has(entry.model)) byModel.set(entry.model, { model: entry.model, ...newAggregate() });
-        mergeUsage(byModel.get(entry.model), entry);
+        mergeUsage(aggregate, entry);
+        if (dayKey(entry.timestamp) === todayKey) mergeUsage(sessionToday, entry);
       }
-      aggregate.sessions = 1; totals.sessions++;
-      const activeToday = sessionToday.total > 0 || dayKey(latest.updatedAt) === todayKey;
-      sessionToday.sessions = activeToday ? 1 : 0;
-      if (activeToday) today.sessions++;
-      for (const date of sessionDaily.keys()) { sessionDaily.get(date).sessions = 1; daily.get(date).sessions++; }
       const stale = now() - new Date(latest.updatedAt).getTime() > 15 * 60000;
       const parentThreadId = group.find(state => state.parentThreadId)?.parentThreadId || null;
       const partial = group.some(state => state.partial);
@@ -559,7 +474,7 @@ function createMonitor(options = {}) {
         statusInferred: stale && latest.status === 'working', updatedAt: latest.updatedAt,
         startedAt: group.map(state => state.startedAt).filter(Boolean).sort()[0] || null,
         tokens: Object.fromEntries(Object.keys(ZERO()).map(key => [key, aggregate[key]])),
-        history: aggregate, today: sessionToday, dailyUsage: dailyArray(sessionDaily),
+        history: aggregate, today: sessionToday,
         costUSD: aggregate.costUSD, knownCostUSD: aggregate.knownCostUSD, unpricedTokens: aggregate.unpricedTokens,
         events: [...eventMap.values()].sort((a, b) => String(a.timestamp).localeCompare(String(b.timestamp))).slice(-100),
         rateLimits: [...group].filter(state => state.rateLimits).sort((a, b) => String(b.rateLimits.observedAt).localeCompare(String(a.rateLimits.observedAt)))[0]?.rateLimits || null,
@@ -570,7 +485,7 @@ function createMonitor(options = {}) {
     const configured = scopeProjects().filter(project => project && project.id).map(project => ({
       id: String(project.id), name: String(project.name || '未命名项目'), roots: (project.roots || []).filter(root => typeof root === 'string')
     }));
-    const projects = new Map(configured.map(project => [project.id, { ...project, sessionIds: [], totals: newAggregate(), today: newAggregate(), dailyUsage: [], _daily: new Map() }]));
+    const projects = new Map(configured.map(project => [project.id, project]));
     const assignments = scopeAssignments();
     function matchProject(session) {
       const explicit = session.desktopProjectId || assignments[session.id] || (session.isSubagent ? assignments[session.parentThreadId] || assignments[session.rootSessionId] : null);
@@ -583,34 +498,19 @@ function createMonitor(options = {}) {
       }
       if (best) return best;
       const id = cwd ? `directory:${hash(cwd)}` : 'unassigned';
-      if (!projects.has(id)) projects.set(id, { id, name: cwd ? String(session.cwd).split(/[\\/]/).filter(Boolean).pop() || session.cwd : '未分组', roots: cwd ? [session.cwd] : [], sessionIds: [], totals: newAggregate(), today: newAggregate(), dailyUsage: [], _daily: new Map(), inferred: true });
+      if (!projects.has(id)) projects.set(id, { id, name: cwd ? String(session.cwd).split(/[\\/]/).filter(Boolean).pop() || session.cwd : '未分组' });
       return projects.get(id);
-    }
-    function mergeAggregate(target, source) {
-      add(target, source); target.knownCostUSD += source.knownCostUSD || 0;
-      target.unpricedTokens += source.unpricedTokens || 0; target.sessions += source.sessions || 0;
-      target.costUSD = target.unpricedTokens ? null : target.knownCostUSD;
     }
     for (const session of sessions) {
       const project = matchProject(session);
-      session.projectId = project.id; session.projectName = project.name;
-      project.sessionIds.push(session.id);
-      mergeAggregate(project.totals, session.history); mergeAggregate(project.today, session.today);
-      for (const entry of session.dailyUsage) {
-        if (!project._daily.has(entry.date)) project._daily.set(entry.date, newAggregate());
-        mergeAggregate(project._daily.get(entry.date), entry);
-      }
+      session.projectId = project.id;
+      session.projectName = project.name;
     }
-    const projectList = [...projects.values()].map(project => {
-      const { _daily, ...value } = project;
-      return { ...value, dailyUsage: dailyArray(_daily), conversationCount: sessions.filter(session => session.projectId === value.id && !session.isSubagent).length };
-    });
     diagnostics.filesRead = catalog.filter(entry => states.get(entry.file) && !states.get(entry.file).initial).length;
     diagnostics.bytesIndexed = catalog.reduce((sum, entry) => sum + Math.min(entry.size, states.get(entry.file)?.offset || 0), 0);
     diagnostics.progress = diagnostics.bytesTotal ? Math.min(1, diagnostics.bytesIndexed / diagnostics.bytesTotal) : diagnostics.loading ? 0 : 1;
     diagnostics.historyComplete = Boolean(discoveredAt && !diagnostics.loading && !diagnostics.partial && !historyDays && diagnostics.filesRead === diagnostics.filesTotal);
-    const limits = sessions.filter(session => session.rateLimits).sort((a, b) => String(b.rateLimits.observedAt).localeCompare(String(a.rateLimits.observedAt)))[0]?.rateLimits || null;
-    return { updatedAt: new Date(now()).toISOString(), sessions, projects: projectList, totals, today, dailyUsage: dailyArray(daily), rateLimits: limits, byModel: [...byModel.values()], pricing: JSON.parse(JSON.stringify(pricing)), diagnostics: { ...diagnostics, errors: [...diagnostics.errors], sources: { ...diagnostics.sources } } };
+    return { updatedAt: new Date(now()).toISOString(), sessions, diagnostics: { ...diagnostics, errors: [...diagnostics.errors], sources: { ...diagnostics.sources } } };
   }
   function refresh(forceDiscover = true) {
     if (refreshPromise) return refreshPromise;
@@ -632,7 +532,6 @@ function createMonitor(options = {}) {
         }
       }
       diagnostics.loading = false;
-      await saveCache();
       if (initialLoading || revision !== startingRevision || revision!==beforeDiscoveryRevision) publish();
       return getSnapshot();
     })().finally(() => { refreshPromise = null; });
@@ -650,17 +549,7 @@ function createMonitor(options = {}) {
     options.projects = Array.isArray(projects) ? projects : [];
     options.projectAssignments = assignments && typeof assignments === 'object' ? assignments : {};
     publish();
-    return getSnapshot().projects;
   }
-  function reloadPricing() {
-    pricing = loadPricing(options.pricingPath);
-    for (const state of states.values()) for (const entry of state.usage) {
-      Object.assign(entry, priceUsage(entry.model, entry.tokens, pricing));
-      const usageEvent = state.events.find(event => event.id === `usage:${entry.key}`);
-      if (usageEvent) usageEvent.costUSD = entry.costUSD;
-    }
-    publish(); return pricing;
-  }
-  return { start, stop, refresh, getSnapshot, getSession: id => getSnapshot().sessions.find(s => s.id === id) || null, reloadPricing, setProjects };
+  return { start, stop, refresh, getSnapshot, setProjects };
 }
 module.exports = { createMonitor, redact, dayKey, titlePreview };

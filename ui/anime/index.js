@@ -47,6 +47,56 @@
     const $ = selector => root.querySelector(selector);
     const on = (target, event, callback, options) => { target.addEventListener(event, callback, options); listeners.push(() => target.removeEventListener(event, callback, options)); };
     const covers=coverLoadingModule?.create({root,scrollRoot});
+    let rankingTimer=null, rankingEpoch=0, hotFirstPage='', loadingHomeTicket=-1;
+    function rankingVisible(){
+      return !movies && state.active && !state.disposed && !document.hidden && !$('.anime-dialog') &&
+        (state.mode==='home' || (state.mode==='catalog' && state.category==='热门' && !state.query));
+    }
+    function stopRanking(){
+      ++rankingEpoch;
+      clearTimeout(rankingTimer);
+      rankingTimer=null;
+    }
+    function updateRankingHome(result){
+      if(!movies && JSON.stringify([result.hot,result.featured])!==JSON.stringify([state.home?.hot,state.home?.featured])){
+        featuredRotation?.dispose();featuredRotation=null;featuredRoot=null;
+        clearFeaturedPreload();itemStore.clear();
+      }
+      state.home=result;state.notice=result.notice||'';acceptHistory(result);
+    }
+    function scheduleRanking(delay=60000){
+      stopRanking();
+      if(!rankingVisible() || loadingHomeTicket===activeRequest)return;
+      const epoch=rankingEpoch, route=activeRequest;
+      rankingTimer=setTimeout(async()=>{
+        rankingTimer=null;
+        const current=()=>epoch===rankingEpoch && route===activeRequest && rankingVisible();
+        if(!current())return;
+        try{
+          if(state.mode==='home'){
+            const result=await request('home');
+            if(!current())return;
+            if(JSON.stringify([result.hot,result.featured])!==JSON.stringify([state.home?.hot,state.home?.featured])){
+              updateRankingHome(result);renderHome();covers?.refresh();
+            }else acceptHistory(result);
+          }else if(!state.pageLoading && !(scrollRoot?.scrollTop>160)){
+            const first=await request('catalog',{category:'热门',offset:0});
+            if(!current()||state.pageLoading||scrollRoot?.scrollTop>160)return;
+            const signature=JSON.stringify([first.items,first.total,first.hasMore]);
+            if(signature!==hotFirstPage){
+              hotFirstPage=signature;itemStore.clear();
+              const seen=new Set();
+              state.catalog=normalizeItems(first.items).filter(item=>!seen.has(item.id)&&seen.add(item.id));state.total=first.total??null;
+              state.offset=0;state.nextOffset=first.nextOffset??state.catalog.length;
+              state.hasMore=!!first.hasMore;state.duplicatePages=0;state.pageError='';
+              renderCatalog();covers?.refresh();
+            }
+          }
+        }catch(error){if(current() && error?.name!=='AbortError')message(errorText(error),true);}
+        finally{if(current())scheduleRanking();}
+      },delay);
+      rankingTimer?.unref?.();
+    }
     function clearFeaturedPreload(){if(featuredPreload){featuredPreload.removeAttribute('src');featuredPreload=null;}}
     function syncFeaturedPreload(){
       if(document.hidden||!state.active||state.mode!=='home'||$('.anime-dialog')||!featuredNextCover){clearFeaturedPreload();return;}
@@ -258,18 +308,22 @@
       return state.bootstrap;
     }
     async function loadHome() {
+      stopRanking();
       const sequence = ++activeRequest; sourceJob=null;state.busy.delete('sources');movieCarousel?.deactivate();featuredRotation?.deactivate();clearFeaturedPreload();stopPagination(); state.pageLoading = false; message('');
+      loadingHomeTicket=sequence;
       state.mode = 'home'; state.category = '主页'; state.query = ''; renderCategories();
       await cancelRequests(); if (state.disposed || sequence !== activeRequest) return;
       $('.anime-content').innerHTML = loading(`正在获取热门${noun}…`);
-      try { await loadBootstrap(); const result = await request('home'); if (state.disposed || sequence !== activeRequest) return; state.home = result || {}; acceptHistory(result); state.notice = result?.notice || ''; message(''); render(); }
+      try { await loadBootstrap(); const result = await request('home'); if (state.disposed || sequence !== activeRequest) return; updateRankingHome(result||{}); message(''); render(); }
       catch (error) { if (!state.disposed && sequence === activeRequest) { const detail = errorText(error); $('.anime-content').innerHTML = empty(`暂时无法加载${noun}`, detail, true); message(detail, true); } }
+      finally { if(sequence===activeRequest){loadingHomeTicket=-1;scheduleRanking();} }
     }
     async function loadCatalog(category, query = '', more = false) {
       if (more && (state.pageLoading || !state.hasMore || state.mode !== 'catalog')) return;
       const sequence = more ? activeRequest : ++activeRequest;
       const offset = more ? state.nextOffset : 0;
       if (!more) {
+        stopRanking();
         sourceJob=null;state.busy.delete('sources');movieCarousel?.deactivate();featuredRotation?.deactivate();clearFeaturedPreload();
         stopPagination(); state.pageLoading = false; state.pageError = ''; state.catalog = []; state.total = null; state.nextOffset = 0; state.hasMore = false; state.duplicatePages = 0; message('');
         state.category = category; state.query = query; state.mode = 'catalog'; renderCategories();
@@ -283,6 +337,7 @@
         const result = await request('catalog', { category: query ? '热门' : category, query, offset });
         if (state.disposed || sequence !== activeRequest || state.mode !== 'catalog') return;
         const entries = normalizeItems(result?.items), seen = new Set(state.catalog.map(item => item.id));
+        if(!more && !movies && category==='热门' && !query)hotFirstPage=JSON.stringify([result?.items,result?.total,result?.hasMore]);
         const added = entries.filter(item => !seen.has(item.id) && seen.add(item.id));
         state.catalog = more ? [...state.catalog, ...added] : added;
         state.total = typeof result?.total === 'number' && Number.isFinite(result.total) ? Math.max(0, result.total) : null;
@@ -306,10 +361,11 @@
           if (more) { state.pageError = detail; refreshPagination(); }
           else { $('.anime-content').innerHTML = empty(`暂时无法加载${noun}`, detail, true); message(detail, true); }
         }
-      } finally { if (sequence === activeRequest) state.pageLoading = false; }
+      } finally { if (sequence === activeRequest) {state.pageLoading = false;scheduleRanking();} }
     }
     async function openDetail(id) {
       const item = itemStore.get(String(id)); if (!item) return;
+      stopRanking();
       const sequence = ++activeRequest; sourceJob=null;state.busy.delete('sources');movieCarousel?.deactivate();featuredRotation?.deactivate();clearFeaturedPreload();stopPagination(); message(''); state.pageLoading = false;
       await cancelRequests(); if (state.disposed || sequence !== activeRequest) return;
       state.selected = item; state.mode = 'detail'; state.sources = null; state.lines = []; state.selectedSource = null; render();
@@ -349,7 +405,7 @@
     }
     async function loadRules() { const result = await request('rules'); state.rules = Array.isArray(result) ? result : result?.rules || []; }
     async function mutateRule(action, payload) { await task('rules-write', async () => { await request(action, payload); await loadRules(); if (state.mode === 'settings' && !state.disposed) renderSettings(); }); }
-    function closeDialog() { $('.anime-dialog-host').innerHTML = ''; if (dialogPreviousFocus?.isConnected) dialogPreviousFocus.focus(); dialogPreviousFocus = null; }
+    function closeDialog() { $('.anime-dialog-host').innerHTML = ''; if (dialogPreviousFocus?.isConnected) dialogPreviousFocus.focus(); dialogPreviousFocus = null; scheduleRanking(); }
     function showSourceEditor(id) {
       const source=state.rules.find(entry=>String(entry.id||entry.name)===id);
       dialogPreviousFocus=document.activeElement;
@@ -378,7 +434,7 @@
     }
     async function routeAction(action) {
       if (action === 'settings') { const sequence = ++activeRequest;sourceJob=null;state.busy.delete('sources');movieCarousel?.deactivate(); stopPagination(); state.pageLoading=false; message(''); await cancelRequests(); await loadBootstrap(); if (state.disposed || sequence !== activeRequest) return; state.mode = 'settings'; render(); }
-      else if (action === 'back') { const sequence=++activeRequest;sourceJob=null;state.busy.delete('sources');cancelRequests();closeDialog();message('');state.pageLoading=false;state.mode=state.category==='主页'&&!state.query?'home':'catalog';if(state.mode==='home'){try{await refreshHistory();}catch(error){if(sequence===activeRequest)message(errorText(error),true);}}if(!state.disposed&&sequence===activeRequest)render(); }
+      else if (action === 'back') { const sequence=++activeRequest;sourceJob=null;state.busy.delete('sources');cancelRequests();closeDialog();message('');state.pageLoading=false;state.mode=state.category==='主页'&&!state.query?'home':'catalog';if(state.mode==='home'){try{await refreshHistory();}catch(error){if(sequence===activeRequest)message(errorText(error),true);}}if(!state.disposed&&sequence===activeRequest){render();scheduleRanking(0);} }
       else if (action === 'retry') { message(''); state.mode === 'catalog' ? await loadCatalog(state.category, state.query) : await loadHome(); }
       else if (action === 'more') {state.pageError='';await loadCatalog(state.category,state.query,true);}
       else if (action === 'find-sources') await findSources();
@@ -439,10 +495,10 @@
       const unsubscribe=subscribeHistory(value=>{if(!state.disposed){historyEvents++;acceptHistory(value);}});
       if(typeof unsubscribe==='function')listeners.push(unsubscribe);
     }
-    on(document,'visibilitychange',()=>{featuredRotation?.visibilityChanged();syncFeaturedPreload();});
+    on(document,'visibilitychange',()=>{featuredRotation?.visibilityChanged();syncFeaturedPreload();scheduleRanking(0);});
     renderCategories();
     return {
-      async activate() { if (state.disposed) return;state.active=true;covers?.activate();if(!state.home)await loadHome();else {const sequence=activeRequest;try{await refreshHistory();}catch(error){if(state.active&&sequence===activeRequest)message(errorText(error),true);}if(state.active&&!state.disposed&&sequence===activeRequest)render();} },
+      async activate() { if (state.disposed) return;state.active=true;covers?.activate();if(!state.home && state.mode==='home')await loadHome();else {const sequence=activeRequest;try{await refreshHistory();}catch(error){if(state.active&&sequence===activeRequest)message(errorText(error),true);}if(state.active&&!state.disposed&&sequence===activeRequest){render();scheduleRanking(0);}} },
       deactivate() { state.active = false; ++activeRequest;sourceJob=null;state.busy.delete('sources');movieCarousel?.deactivate();featuredRotation?.deactivate();clearFeaturedPreload();covers?.deactivate();stopPagination();state.pageLoading=false;cancelRequests(); endPan(); closeDialog(); if (messageTimer) { clearTimeout(messageTimer); messageTimer = null; } root.querySelectorAll('video,audio').forEach(media => media.pause()); },
       async refresh() { if (state.active && !state.disposed) { state.bootstrap = null; await loadHome(); } },
       dispose() { if (state.disposed) return; this.deactivate(); state.disposed = true;featuredRotation?.dispose();featuredRotation=null;featuredRoot=null;movieCarousel?.dispose();covers?.dispose();movieCarousel=null;movieCarouselRoot=null;listeners.splice(0).forEach(remove => remove()); itemStore.clear();qualityResults.clear();qualityPending.clear(); root.replaceChildren(); root.classList.remove('anime-view','movies-view'); },

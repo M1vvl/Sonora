@@ -38,11 +38,9 @@ async function child(){
   const modeSongs=Object.fromEntries(Object.keys(modeTitles).map((name,index)=>[name,name==='daily'?songs:Array.from({length:2},(_,at)=>({...songs[at],id:String(100+index*10+at),title:modeTitles[name]+'真实首曲'+at,coverURL:'pulse-music-image://mode/'+name+'/'+at}))]));
   const libraryCalls=[],discoveryCalls=[];let heldDiscoveryMode=null,pendingDiscoveries=[];
   const settings={interfaceTheme:'electric-purple',islandEnabled:false,islandEdge:'off',musicReactive:false,musicCover:false,pollIntervalMs:1500};
-  const total={input:0,cached:0,output:0,reasoning:0,total:0,costUSD:0,knownCostUSD:0,unpricedTokens:0};
-  const snapshot={sessions:[],projects:[],dailyUsage:[],totals:total,today:total,processes:[],settings,diagnostics:{loading:false,progress:1,historyComplete:true},updatedAt:new Date().toISOString()};
   const respond={
-    'pulse:settings':()=>settings,'pulse:snapshot':()=>snapshot,'pulse:refresh':()=>snapshot,'pulse:dashboard-state':()=>null,
-    'pulse:save-dashboard-state':()=>({ok:true}),'pulse:move-dashboard':()=>({ok:true}),'pulse:window-action':()=>({ok:true}),
+    'pulse:settings':()=>settings,
+    'pulse:move-dashboard':()=>({ok:true}),'pulse:window-action':()=>({ok:true}),
     'pulse:anime':()=>({ok:true}),'pulse:movies':()=>({ok:true}),
     'pulse:music':async(_event,action,payload={})=>{
       if(action==='bootstrap')return {state:authenticated?'signedIn':'signedOut',profile:authenticated?syntheticProfile:null,selected:'netease'};
@@ -73,7 +71,6 @@ async function child(){
     }
   };
   Object.entries(respond).forEach(([channel,handler])=>ipcMain.handle(channel,handler));
-  ipcMain.on('pulse:flush-dashboard-state',event=>{event.returnValue={ok:true};});
   const until=async(predicate,timeout=10000)=>{const start=Date.now();while(Date.now()-start<timeout){const value=await predicate();if(value)return value;await sleep(50);}throw new Error('Music UI condition timed out');};
   try{
     await app.whenReady();
@@ -93,7 +90,7 @@ async function child(){
     const web=owner.webContents,js=source=>web.executeJavaScript(source);
     await until(()=>js(`typeof workspaceReady!=='undefined'&&workspaceReady&&Boolean(state.snapshot)`));
     check('productionPreload',await js(`typeof window.pulse?.musicRequest==='function'&&typeof window.pulse?.onMusicStatus==='function'`));
-    check('fiveRailItemsInOrder',await js(`JSON.stringify([...document.querySelectorAll('.rail-navigation [data-view]')].map(node=>node.dataset.view))===JSON.stringify(['overview','anime','movies','music','settings'])`));
+    check('fourRailItemsInOrder',await js(`JSON.stringify([...document.querySelectorAll('.rail-navigation [data-view]')].map(node=>node.dataset.view))===JSON.stringify(['anime','movies','music','settings'])`));
     const themeBefore=await js(`({id:document.documentElement.dataset.interfaceTheme,bg:getComputedStyle(document.documentElement).getPropertyValue('--bg'),accent:getComputedStyle(document.documentElement).getPropertyValue('--accent-text')})`);
     await js(`window.__musicResize=[];const NativeMusicResizeObserver=window.ResizeObserver;window.ResizeObserver=class extends NativeMusicResizeObserver{constructor(callback){const entry={count:0,targets:[]};super((entries,observer)=>{entry.count++;entry.sizes=entries.map(item=>[item.target.className,item.contentRect.width,item.contentRect.height]);callback(entries,observer)});this.diagnosticEntry=entry;window.__musicResize.push(entry)}observe(target,...options){this.diagnosticEntry.targets.push(target.className);return super.observe(target,...options)}};document.getElementById('nav-music').click()`);
     await until(()=>js(`musicUI?.getState().active`));

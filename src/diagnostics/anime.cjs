@@ -7,7 +7,7 @@ async function checkAnime({dashboard,out}){
     const checks={},sleep=ms=>new Promise(r=>setTimeout(r,ms));
     const api=async(action,payload={})=>{const result=await window.pulse.animeRequest(action,payload);if(result?.error)throw new Error(result.error);return result;};
     const nav=[...document.querySelectorAll('.rail-navigation [data-view]')].map(b=>b.dataset.view);
-    checks.animeRailOrder=JSON.stringify(nav)===JSON.stringify(['overview','anime','movies','music','settings']);
+    checks.animeRailOrder=JSON.stringify(nav)===JSON.stringify(['anime','movies','music','settings']);
     document.getElementById('nav-anime').click();
     try{
       const bootstrap=await api('bootstrap');
@@ -15,7 +15,7 @@ async function checkAnime({dashboard,out}){
       checks.kazumiNetworkDefaults=bootstrap.network.bangumi==='mirror'&&bootstrap.network.rules==='ghProxy'&&bootstrap.network.images==='ech'&&bootstrap.networkOptions.rules.length===4;
       for(let i=0;i<160&&!document.querySelector('.anime-feature-card');i++)await sleep(125);
       const root=document.getElementById('anime-view');
-      checks.animeHomeLayout=!root.hidden&&document.getElementById('monitor-view').hidden&&root.querySelectorAll('.anime-feature-card').length===5&&root.querySelectorAll('.anime-hero').length===1&&root.querySelectorAll('.anime-featured-row .anime-feature-card').length===4;
+      checks.animeHomeLayout=!root.hidden&&document.getElementById('music-view').hidden&&root.querySelectorAll('.anime-feature-card').length===5&&root.querySelectorAll('.anime-hero').length===1&&root.querySelectorAll('.anime-featured-row .anime-feature-card').length===4;
       checks.persistedViewingHistory=bootstrap.history.length===0?root.querySelector('.anime-history-list')?.children.length===0:bootstrap.history.slice(0,5).every(record=>root.querySelector('[data-history="'+record.id+'"]'));
       for(let i=0;i<400&&![...root.querySelectorAll('.anime-feature-card img')].every(img=>img.complete&&img.naturalWidth>0);i++)await sleep(100);
       // Async-decoding posters can have dimensions before they are ready to
@@ -51,12 +51,12 @@ async function checkAnime({dashboard,out}){
       checks.continuousCatalogLoading=root.querySelector('.anime-grid-card')===first&&root.querySelectorAll('.anime-grid-card').length>firstCount;
       checks.noGenericHomepageError=root.querySelector('.anime-message').hidden||root.querySelector('.anime-message').textContent.trim()!=='Error';
       root.querySelector('[data-category="主页"]').click();await wait(()=>root.querySelector('.anime-hero'));
-      document.getElementById('nav-overview').click();checks.animeNavigationRestoresMonitor=!document.getElementById('monitor-view').hidden&&root.hidden;
+      document.getElementById('nav-music').click();checks.animeNavigationRestoresMusic=!document.getElementById('music-view').hidden&&root.hidden;
       return checks;
     })()`));
   }
   // Cleanup even when an endpoint failed; old diagnostics can still run.
-  await dashboard.webContents.executeJavaScript(`document.getElementById('nav-overview').click()`);
+  await dashboard.webContents.executeJavaScript(`document.getElementById('nav-music').click()`);
   return result;
 }
 module.exports={checkAnime};

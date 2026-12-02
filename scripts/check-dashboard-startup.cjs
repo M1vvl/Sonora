@@ -37,7 +37,6 @@ async function child() {
   };
   let current = null;
   const channels = [];
-  const flushState = (event) => {trusted(event);event.returnValue={ok:true};};
   const flushMusic = (event) => {trusted(event);event.returnValue={saved:true};};
   const check = (name, passed) => {
     report.checks[name] = passed === true;
@@ -76,19 +75,12 @@ async function child() {
     const settings = require(path.join(root, 'src/settings.cjs')).sanitize({
       interfaceTheme: 'electric-purple', dashboardGlass: true, dashboardOpacity: .76
     });
-    const emptySnapshot = {
-      sessions: [], projects: [], dailyUsage: [], totals: {}, today: {},
-      diagnostics: {loading: false, progress: 1}, settings, processes: []
-    };
-    register('pulse:settings', () => settings);
-    register('pulse:dashboard-state', () => {
-      current.stateReads++;
-      if (current.rejectFirstState && current.stateReads === 1) throw new Error('Synthetic workspace read failure');
-      return null;
+    register('pulse:settings', () => {
+      current.settingsReads++;
+      if (current.rejectFirstSettings && current.settingsReads === 1) throw new Error('Synthetic settings read failure');
+      return settings;
     });
-    register('pulse:snapshot', () => emptySnapshot);
-    register('pulse:save-dashboard-state', () => ({ok: true}));
-    ipcMain.on('pulse:flush-dashboard-state', flushState);
+    register('pulse:account-location', () => ({activePath: ''}));
     ipcMain.on('pulse:flush-music-playback', flushMusic);
     register('pulse:anime', () => ({ok: true}));
     register('pulse:movies', () => ({ok: true}));
@@ -113,8 +105,8 @@ async function child() {
     const {attachDashboardShape} = require(path.join(root, 'src/dashboard-shape.cjs'));
     const {attachSurfaceRecovery} = require(path.join(root, 'src/surface-recovery.cjs'));
 
-    async function scenario(name, rejectFirstState) {
-      const state = {name, rejectFirstState, stateReads: 0, handshakes: 0, readyCount: 0, reloads: 0, navigationCount: 0, musicActions: [], consoleErrors: []};
+    async function scenario(name, rejectFirstSettings) {
+      const state = {name, rejectFirstSettings, settingsReads: 0, handshakes: 0, readyCount: 0, reloads: 0, navigationCount: 0, musicActions: [], consoleErrors: []};
       const window = new BrowserWindow({
         title: 'Sonara hidden synthetic startup check', width: 1260, height: 850,
         frame: false, transparent: true, hasShadow: false, backgroundColor: '#00000000', show: false,
@@ -153,15 +145,15 @@ async function child() {
         check(name + '_actualRendererHandshake', state.handshakes === 1 && state.readyCount === 1);
         check(name + '_neverShown', !window.isVisible());
         const dom = await web.executeJavaScript(`({
-          musicVisible: !document.getElementById('music-view').hidden && document.getElementById('monitor-view').hidden,
+          musicVisible: !document.getElementById('music-view').hidden && !document.querySelector('#nav-overview, #monitor-view'),
           navigationCount: document.querySelectorAll('.rail-navigation button').length,
           shellPresent: document.querySelector('.app-shell').children.length > 0,
           audioOwners: document.querySelectorAll('.music-player-root audio').length,
           musicPlayerCreated: !!document.querySelector('.music-player-root'),
           theme: document.documentElement.dataset.interfaceTheme
         })`);
-        check(name + '_musicIsDefaultView', dom.musicVisible && dom.navigationCount === 5 && dom.shellPresent);
-        check(name + '_syntheticThemeApplied', dom.theme === 'electric-purple');
+        check(name + '_musicIsDefaultView', dom.musicVisible && dom.navigationCount === 4 && dom.shellPresent);
+        check(name + '_syntheticThemeApplied', rejectFirstSettings ? Boolean(dom.theme) : dom.theme === 'electric-purple');
         check(name + '_oneMusicPlayerOwner', dom.musicPlayerCreated && dom.audioOwners === 1);
         check(name + '_syntheticMusicBootstrap', state.musicActions.includes('bootstrap') && state.musicActions.includes('home'));
         check(name + '_nativeRoundedRegion', shape.getStatus().nativeRegion === true && shape.getStatus().borderSuppressed === true);
@@ -174,19 +166,19 @@ async function child() {
         await new Promise(resolve => setTimeout(resolve, 150));
         check(name + '_visibilityDoesNotReload', state.navigationCount === beforeNavigation && web.getOSProcessId() === beforeProcess && readiness.isReady());
         check(name + '_visibilityRetainsAudioOwner', await web.executeJavaScript('window.__startupAudioOwner === document.querySelector(".music-player-root audio") && document.querySelectorAll(".music-player-root audio").length === 1'));
-        if (!rejectFirstState) {
+        if (!rejectFirstSettings) {
           web.forcefullyCrashRenderer();
           await waitFor(() => state.readyCount === 2 && readiness.isReady(), name + ' crashed renderer recovery');
           check(name + '_crashRequiresFreshHandshake', state.handshakes === 2 && state.navigationCount > beforeNavigation);
           check(name + '_singleBoundedReload', state.reloads === 1 && recovery.getStatus().attempts === 1);
           check(name + '_recoveryStaysHidden', !window.isVisible());
         } else {
-          check(name + '_stateFailureFallsBackWithoutReload', state.reloads === 0 && state.stateReads === 1);
+          check(name + '_settingsFailureFallsBackWithoutReload', state.reloads === 0 && state.settingsReads === 1);
         }
       } finally {
         report.scenarios.push({
           name, handshakes: state.handshakes, readyCount: state.readyCount,
-          reloads: state.reloads, navigationCount: state.navigationCount, stateReads:state.stateReads,
+          reloads: state.reloads, navigationCount: state.navigationCount, settingsReads:state.settingsReads,
           musicActions: state.musicActions,
           url:web.isDestroyed()?null:web.getURL(),
           shape: shape.getStatus(), readiness: readiness.getStatus(),
@@ -200,7 +192,7 @@ async function child() {
       }
     }
     await scenario('normal', false);
-    await scenario('workspaceFailure', true);
+    await scenario('settingsFailure', true);
     check('noRemoteNetwork', report.networkRequests === 0);
     check('noLeakedWindows', BrowserWindow.getAllWindows().length === 0);
     check('noControllerErrors', report.errors.length === 0);
@@ -209,7 +201,6 @@ async function child() {
     process.exitCode = 1;
   } finally {
     for (const channel of channels) ipcMain.removeHandler(channel);
-    ipcMain.removeListener('pulse:flush-dashboard-state', flushState);
     ipcMain.removeListener('pulse:flush-music-playback', flushMusic);
     for (const window of BrowserWindow.getAllWindows()) window.destroy();
     fs.writeFileSync(path.join(output, 'startup-report.json'), JSON.stringify(report, null, 2));

@@ -1,6 +1,6 @@
 {
   "name": "sonara",
-  "version": "0.3.42",
+  "version": "0.3.43",
   "description": "Sonara local Agent monitor and online music workspace with a desktop island",
   "main": "src/main.cjs",
   "author": "Sonara",

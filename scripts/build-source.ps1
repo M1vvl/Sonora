@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $archive = Join-Path $projectRoot 'artifacts\corresponding-source.zip'
 New-Item -ItemType Directory -Path (Split-Path -Parent $archive) -Force | Out-Null
@@ -14,6 +14,7 @@ try {
   $files += Get-ChildItem -LiteralPath (Join-Path $projectRoot 'native') -Recurse -File | Where-Object { $_.FullName -notmatch '\\(obj|bin)\\' -and ($_.Extension -in @('.cs','.csproj','.ps1','.hlsl','.cso','.sha256','.glsl','.json','.manifest') -or $_.Name -in @('LICENSE','THIRD_PARTY_NOTICES.md','NOTICE.md')) } | ForEach-Object { $_.FullName.Substring($projectRoot.Length + 1) }
   foreach ($relative in $files | Sort-Object -Unique) {
     $sourceRelative = $relative.Replace('\','/')
+    if ($sourceRelative -match '(^|/)node_modules/') { continue }
     if ($sourceRelative -match '^assets/music/(source-presets/assets/skull-decimation-points\.bin|presets/(planet|record|ripple|stars|tranquil|tunnel|void)\.png)$') { continue }
     [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $projectRoot $relative), $relative.Replace('\','/'), [IO.Compression.CompressionLevel]::Optimal) | Out-Null
   }

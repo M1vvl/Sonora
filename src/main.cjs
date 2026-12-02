@@ -6,12 +6,10 @@ const os = require('node:os');
 const { pathToFileURL } = require('node:url');
 const { attachSurfaceRecovery } = require('./surface-recovery.cjs');
 const { createSettings } = require('./settings.cjs');
-const { createDashboardState } = require('./dashboard-state.cjs');
-const { detectProcesses } = require('./processes.cjs');
 const { createMonitor } = require('./monitor.cjs');
 const { loadProjects } = require('./projects.cjs');
 // The migrated Veyra engine owns optical material; keep Electron's per-pixel canvas.
-const useNativeGlass=()=>false,applyMaterial=()=> 'css',getMaterialDiagnostics=()=>({backend:'veyra-d3d11'});
+const useNativeGlass=()=>false,applyMaterial=()=> 'css';
 const { createAudioMonitor } = require('./audio/index.cjs');
 const { createMediaMonitor } = require('./media/index.cjs');
 const { createMediaSelection } = require('./media-selection.cjs');
@@ -32,14 +30,13 @@ const accountLocation = require('./music/account-location.cjs').createAccountLoc
 const appUpdates = require('./app-updates.cjs').createAppUpdates({app,profileDirectory,fetchImpl:(...args)=>electron.net.fetch(...args)});
 app.setName('Sonara');
 app.setAppUserModelId('local.agentpulse.desktop');
-let dashboard, island, tray, monitor, store, dashboardStore, processTimer, processScanPromise;
+let dashboard, island, tray, monitor, store;
 let dashboardReadiness = null, dashboardRequested = false;
 let dashboardDrag = null;
-let processes = [], quitting = false, expanded = false, moveTimer, lastError = null;
-const rendererErrors = [];
+let quitting = false, expanded = false, moveTimer;
+let material = 'css';
 const allowedPages = new Set(['dashboard.html', 'island.html'].map((name) => pathToFileURL(path.join(ROOT, 'ui', name)).href));
 const allowedExternal = new Set(['learn.chatgpt.com', 'developers.openai.com', 'platform.openai.com', 'docs.anthropic.com', 'platform.claude.com', 'github.com']);
-let pricing = null, material = 'css';
 let islandUsesNative = false;
 let audio, media, mediaSelection, mediaLyrics, islandAutoHide, refraction, trayKey = '';
 const emptyMediaLines=Object.freeze([]);
@@ -47,23 +44,22 @@ let mediaLinesReference=null,mediaTrackKey='';
 let animeBridge,moviesBridge,musicBridge,playback;
 let animeShutdownPending=false,animeShutdownComplete=false;
 function logError(error) {
-  lastError = String(error?.message || error);
+  const lastError = String(error?.message || error);
   try { fs.appendFileSync(path.join(app.getPath('userData'), 'errors.log'), `${new Date().toISOString()} ${lastError}\n`); } catch {}
   console.error(lastError);
 }
 process.on('uncaughtException', logError);
 process.on('unhandledRejection', logError);
 
-function snapshot(usage) {
-  const data = usage || monitor?.getSnapshot() || { sessions: [], totals: {}, today: {}, diagnostics: { scanning: true } };
-  return { ...data, processes, settings: store.get(), material, materialDiagnostics: getMaterialDiagnostics(island), refraction: refraction?.getStatus(), audio: audio?.getStatus(), pricing, version: app.getVersion(), lastError };
+function islandSnapshot(usage = monitor?.getSnapshot()) {
+  return forIsland({...usage, settings: store.get(), material});
 }
 function broadcast(usage) {
   if (!store) return;
-  const data = snapshot(usage);
-  if (dashboard && !dashboard.isDestroyed() && (smoke || dashboard.isVisible()) && !dashboard.webContents.isLoading()) dashboard.webContents.send('pulse:snapshot-update', data);
-  if (island && !island.isDestroyed() && (smoke || island.isVisible()) && !island.webContents.isLoading()) island.webContents.send('pulse:snapshot-update', forIsland(data));
-  updateTray(data);
+  if (island && !island.isDestroyed() && (smoke || island.isVisible()) && !island.webContents.isLoading()) {
+    island.webContents.send('pulse:snapshot-update', islandSnapshot(usage));
+  }
+  updateTray(usage);
 }
 function syncDesktopEffects() {
   const settings = store?.get();
@@ -90,9 +86,6 @@ function secureWindow(win) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event, url) => { if (!allowedPages.has(url)) event.preventDefault(); });
   win.webContents.on('will-attach-webview', (event) => event.preventDefault());
-  win.webContents.on('console-message', (details) => {
-    if (details.level === 'error' || details.level === 3) rendererErrors.push(String(details.message).slice(0, 500));
-  });
   win.webContents.on('render-process-gone', (_event, details) => logError(`Renderer stopped: ${details.reason}`));
   win.webContents.on('did-finish-load', () => { broadcast(); if (win === island && audio) sendAudioFrame(audio.getStatus()); if (win === island && mediaSelection) {mediaLinesReference=null;sendMediaUpdate(mediaSelection.getStatus());} });
 }
@@ -136,7 +129,6 @@ function createDashboard() {
   });
   dashboard.on('blur', () => { dashboardDrag = null; });
   dashboard.on('resize', () => { dashboardDrag = null; });
-  dashboard.on('show', () => broadcast());
   applyDashboardMaterial();
   // All readiness and recovery listeners must exist before navigation starts.
   ownedDashboard.loadFile(path.join(ROOT,'ui','dashboard.html')).catch(error=>{logError(error);recovery.recover('dashboard-load-file');});
@@ -258,14 +250,8 @@ function startMonitor() {
   monitor?.stop();
   const localProjects = loadProjects();
   monitor = createMonitor({ pollIntervalMs: store.get().pollIntervalMs, projects: localProjects.projects,
-    projectAssignments: localProjects.assignments, cachePath: path.join(app.getPath('userData'), 'history-cache.json'), onUpdate: broadcast });
+    projectAssignments: localProjects.assignments, onUpdate: broadcast });
   monitor.start().catch(logError);
-}
-function scanProcesses() {
-  reconcileMaterial();
-  if (processScanPromise) return processScanPromise;
-  processScanPromise = detectProcesses().then((result) => { processes = result; broadcast(); }).finally(() => { processScanPromise = null; });
-  return processScanPromise;
 }
 function registerIPC() {
   ipcMain.on('pulse:liquid-glass-presented',(event,value)=>{if(allowedPages.has(event.senderFrame?.url))refraction?.presented(event.sender,value);});
@@ -273,7 +259,10 @@ function registerIPC() {
     if(event.sender!==dashboard?.webContents||event.senderFrame!==event.sender.mainFrame||event.senderFrame.url!==pathToFileURL(path.join(ROOT,'ui/dashboard.html')).href)throw new Error('Dashboard readiness requires its local main frame');
     return dashboardReadiness?.markRendererReady()===true;
   });
-  register('pulse:snapshot', event => { const data = snapshot(); return event.sender === island?.webContents ? forIsland(data) : data; });
+  register('pulse:snapshot', event => {
+    if (event.sender !== island?.webContents) throw new Error('Island snapshot requires the local island window');
+    return islandSnapshot();
+  });
   register('pulse:settings', () => store.get());
   register('pulse:app-update', (event, action) => {
     if (event.sender !== dashboard?.webContents) throw new Error('Untrusted updater caller');
@@ -286,19 +275,6 @@ function registerIPC() {
     if (result.canceled || !result.filePaths[0]) return accountLocation.status();
     return accountLocation.select(result.filePaths[0], process.env.PORTABLE_EXECUTABLE_DIR || ROOT);
   });
-  const dashboardState = (event, input, save=false) => {
-    if(event.sender!==dashboard?.webContents||event.senderFrame?.url!==pathToFileURL(path.join(ROOT,'ui/dashboard.html')).href)throw new Error('Dashboard state requires the local panel');
-    return save?dashboardStore.save(input):dashboardStore.get();
-  };
-  register('pulse:dashboard-state', event=>dashboardState(event));
-  register('pulse:save-dashboard-state', (event,input)=>dashboardState(event,input,true));
-  // Only the local panel uses this on beforeunload, so its final pending
-  // changes reach disk before Electron destroys the renderer.
-  ipcMain.on('pulse:flush-dashboard-state',(event,input)=>{
-    try{trusted(event);event.returnValue=dashboardState(event,input,true);}
-    catch(error){logError(error);event.returnValue={error:'面板状态保存失败'};}
-  });
-  register('pulse:refresh', async () => { const localProjects = loadProjects(); monitor.setProjects?.(localProjects.projects, localProjects.assignments); await Promise.all([monitor.refresh(), scanProcesses()]); broadcast(); return snapshot(); });
   register('pulse:save-settings', (_event, input) => {
     const previous = store.get();
     const next = store.save(input);
@@ -310,7 +286,6 @@ function registerIPC() {
     applyDashboardMaterial();
     settingsChanged(); return next;
   });
-  register('pulse:toggle-island', (_event, value) => setIsland(typeof value === 'boolean' ? value : !store.get().islandEnabled));
   register('pulse:expand-island', (_event, value) => setExpanded(value));
   register('pulse:island-interaction', (event, gesture) => {
     if(event.sender!==island?.webContents)return {accepted:false};
@@ -359,14 +334,7 @@ function registerIPC() {
     if (url.protocol !== 'https:' || !allowedExternal.has(url.hostname) || url.username || url.password) return false;
     await shell.openExternal(url.href); return true;
   });
-  register('pulse:export', async (_event, id) => {
-    const selected = typeof id === 'string' ? monitor.getSession(id) : null;
-    const payload = selected || snapshot();
-    const result = await dialog.showSaveDialog(dashboard, { title: '导出本地会话用量', defaultPath: `agent-pulse-${new Date().toISOString().slice(0, 10)}.json`, filters: [{ name: 'JSON', extensions: ['json'] }] });
-    if (result.canceled || !result.filePath) return { canceled: true };
-    await fs.promises.writeFile(result.filePath, JSON.stringify({ exportedAt: new Date().toISOString(), billingNote: 'API-equivalent estimate only; not a Plus invoice. Text previews can contain project information.', data: payload }, null, 2), 'utf8');
-    return { canceled: false, filePath: result.filePath };
-  });
+
 }
 
 
@@ -380,9 +348,7 @@ else {
     nativeTheme.on('updated', () => { reconcileMaterial(); applyDashboardMaterial(); if (store) broadcast(); });
     fs.mkdirSync(app.getPath('userData'), { recursive: true });
     store = createSettings(path.join(app.getPath('userData'), 'settings.json'));
-    dashboardStore = createDashboardState(path.join(app.getPath('userData'),'dashboard-state.json'));
     if (smoke) store.save({ islandEnabled: true, islandMaterial: 'acrylic' });
-    try { pricing = JSON.parse(fs.readFileSync(path.join(ROOT, 'config', 'pricing.json'), 'utf8')); } catch {}
     // A short-lived Wallpaper Engine lease can expose only our verified preview
     // HWND to the dashboard's main frame. All unrelated permissions stay denied.
     session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
@@ -411,10 +377,9 @@ else {
       const image = nativeImage.createFromPath(path.join(ROOT, 'assets', 'icon.png')).resize({ width: 20, height: 20 });
       tray = new Tray(image); tray.on('click', openDashboard); tray.on('double-click', openDashboard); updateTray();
     }
-    startMonitor(); scanProcesses();
+    startMonitor();
     const updateId=process.argv.find(value=>/^--update-id=[a-f0-9]{32}$/.test(value))?.slice(12);
     if(updateId){fs.mkdirSync(path.join(profileDirectory,'updates'),{recursive:true});fs.writeFileSync(path.join(profileDirectory,'updates','receipt-'+updateId+'.json'),JSON.stringify({version:app.getVersion()}));}
-    processTimer = setInterval(scanProcesses, 10000);
     screen.on('display-removed', () => { if (island) { store.save({ islandPosition: null }); island.setBounds(islandBounds()); material = applyMaterial(island, store.get(), expanded);islandAutoHide?.configure(); } });
     screen.on('display-metrics-changed',()=>islandAutoHide?.configure());
     if(process.argv.includes('--runtime-check')){
@@ -428,12 +393,12 @@ else {
       proofWindow.webContents.once('did-finish-load',()=>setTimeout(check,500));
       if(!proofWindow.webContents.isLoading())setTimeout(check,500);
     }
-    if (smoke) require('./diagnostics/smoke.cjs').runSmoke({app,ROOT,monitor,dashboard,island,animeBridge,scanProcesses,broadcast,rendererErrors,snapshot,getExpanded:()=>expanded,quit:code=>{quitting=true;app.exit(code);}}).catch((error) => { logError(error); app.exit(1); });
+    if (smoke) await require('./diagnostics/smoke.cjs').runSmoke({dashboard, island, quit: code => app.exit(code)});
   }).catch((error) => { logError(error); app.exit(1); });
 }
 app.on('activate', () => { if (store) openDashboard(); });
 app.on('before-quit', event => {
-  quitting = true; islandAutoHide?.dispose(); refraction?.stop(); media?.stop(); mediaLyrics?.dispose(); mediaSelection?.dispose(); audio?.stop(); monitor?.stop(); clearInterval(processTimer); clearTimeout(moveTimer);
+  quitting = true; islandAutoHide?.dispose(); refraction?.stop(); media?.stop(); mediaLyrics?.dispose(); mediaSelection?.dispose(); audio?.stop(); monitor?.stop(); clearTimeout(moveTimer);
   if(animeBridge&&!animeShutdownComplete){event.preventDefault();if(!animeShutdownPending){animeShutdownPending=true;(async()=>{if(dashboard&&!dashboard.isDestroyed())await Promise.race([dashboard.webContents.executeJavaScript("typeof musicUI!=='undefined'&&musicUI?.flushPlayback?.()").catch(()=>{}),new Promise(resolve=>setTimeout(resolve,800))]);await playback?.dispose();await Promise.all([animeBridge.dispose(),moviesBridge?.dispose(),musicBridge?.dispose()]);})().catch(logError).finally(()=>{animeShutdownComplete=true;app.quit();});}}
 });
 app.on('window-all-closed', () => { if (!tray) app.quit(); });

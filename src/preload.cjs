@@ -8,15 +8,10 @@ const subscribe = (channel) => (listener) => {
 };
 contextBridge.exposeInMainWorld('pulse', Object.freeze({
   getSnapshot: invoke('pulse:snapshot'),
-  refresh: invoke('pulse:refresh'),
   getSettings: invoke('pulse:settings'),
   accountLocation: invoke('pulse:account-location'),
   appUpdate: invoke('pulse:app-update'),
   saveSettings: invoke('pulse:save-settings'),
-  getDashboardState: invoke('pulse:dashboard-state'),
-  saveDashboardState: invoke('pulse:save-dashboard-state'),
-  flushDashboardState: value => ipcRenderer.sendSync('pulse:flush-dashboard-state',value),
-  toggleIsland: invoke('pulse:toggle-island'),
   setIslandExpanded: invoke('pulse:expand-island'),
   moveIsland: invoke('pulse:move-island'),
   islandInteraction: invoke('pulse:island-interaction'),
@@ -26,7 +21,6 @@ contextBridge.exposeInMainWorld('pulse', Object.freeze({
   moveDashboard: invoke('pulse:move-dashboard'),
   openDashboard: invoke('pulse:dashboard'),
   windowAction: invoke('pulse:window-action'),
-  exportSession: invoke('pulse:export'),
   openExternal: invoke('pulse:external'),
   animeRequest: invoke('pulse:anime'),
   moviesRequest: invoke('pulse:movies'),

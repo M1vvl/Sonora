@@ -58,11 +58,11 @@ async function child(){
     await until(()=>web.executeJavaScript(`document.querySelectorAll('#movies-view .anime-feature-card').length===4&&document.querySelectorAll('#movies-view .movie-metal-card').length>=4`),65000);
     report.checks.highScoreMetalFilmStrip=await web.executeJavaScript(`document.querySelectorAll('#movies-view .anime-hero').length===0&&document.querySelectorAll('#movies-view .anime-featured-row .anime-feature-card').length===4&&moviesUI.getState().carousel.items.every(item=>item.score>=7.5)`);
     report.checks.homeWidthContained=await web.executeJavaScript(`(()=>{const content=document.querySelector('#movies-view .anime-home-layout').getBoundingClientRect(),featured=document.querySelector('#movies-view .anime-featured').getBoundingClientRect(),rail=document.querySelector('.rail-navigation').getBoundingClientRect();return featured.right<=content.right+1&&content.right<rail.left&&document.documentElement.scrollWidth<=innerWidth;})()`);
-    report.checks.railOrder=await web.executeJavaScript(`JSON.stringify([...document.querySelectorAll('.rail-navigation [data-view]')].map(node=>node.dataset.view))===JSON.stringify(['overview','anime','movies','music','settings'])`);
+    report.checks.railOrder=await web.executeJavaScript(`JSON.stringify([...document.querySelectorAll('.rail-navigation [data-view]')].map(node=>node.dataset.view))===JSON.stringify(['anime','movies','music','settings'])`);
     await web.capturePage();await sleep(100);
     await until(()=>web.executeJavaScript(`document.querySelectorAll('#movies-view .anime-feature-card img').length===4&&[...document.querySelectorAll('#movies-view .anime-feature-card img')].every(img=>img.complete&&img.naturalWidth>0)`));
     report.checks.realMovieCovers=true;
-    report.checks.moviesNavigationSelected=await web.executeJavaScript(`document.getElementById('nav-movies').classList.contains('active')&&!document.getElementById('nav-overview').classList.contains('active')`);
+    report.checks.moviesNavigationSelected=await web.executeJavaScript(`document.getElementById('nav-movies').classList.contains('active')&&document.getElementById('music-view').hidden`);
     // Hidden windows do not always advance CSS transition clocks. Capture the
     // settled UI; the visible application retains its normal transitions.
     await web.executeJavaScript(`document.getAnimations().filter(item=>item instanceof CSSTransition).forEach(item=>item.finish())`);

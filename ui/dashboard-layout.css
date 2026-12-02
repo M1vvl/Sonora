@@ -33,63 +33,6 @@
   scrollbar-width: none;
 }
 .content-scroll::-webkit-scrollbar { display: none; width: 0; height: 0; }
-/* The monitor starts one gutter from the client edge, including the drag strip.
-   Anime and settings retain their own page heading and spacing. */
-.content-scroll:has(> #monitor-view:not([hidden])) {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding-top: calc(var(--dashboard-gutter) - var(--dashboard-drag-strip));
-  padding-bottom: var(--dashboard-edge-inset);
-}
-#monitor-view:not([hidden]) { display: flex; flex-direction: column; flex: 1; min-height: 0; }
-#monitor-view > :not(.monitor-grid) { flex: none; }
-#monitor-view .monitor-grid { flex: 1; min-height: 0; align-items: stretch; }
-#monitor-view .monitor-left-column { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
-#monitor-view .sessions-panel { flex: 1; height: auto; min-height: 0; }
-#monitor-view .sessions-panel > :not(.sessions-list) { flex: none; }
-#monitor-view .agent-filters { padding: 0; }
-#monitor-view #token-activity { flex: none; height: 156px; min-height: 0; }
-#monitor-view .detail-panel { height: 100%; min-height: 0; max-height: none; }
-#monitor-view .detail-meta { flex: 0 1 auto; min-height: 0; max-height: 65%; overflow-y: auto; scrollbar-width: none; }
-#monitor-view .detail-meta::-webkit-scrollbar { display: none; }
-#monitor-view .detail-panel > .activity-heading { flex: none; }
-#monitor-view .event-list { flex: 1 1 120px; min-height: 80px; max-height: none; }
-#monitor-view .detail-empty { flex: 1; height: auto; min-height: 0; }
-@media (max-height: 740px) { #monitor-view #token-activity { height: 136px; } }
-#monitor-view .range-toolbar {
-  --toolbar-height: 38px;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-height: var(--toolbar-height);
-  margin-bottom: 12px;
-}
-#monitor-view .range-controls {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-}
-#monitor-view .range-tabs {
-  height: var(--toolbar-height);
-  align-items: stretch;
-}
-#monitor-view .range-tabs button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding-block: 0;
-  white-space: nowrap;
-}
-#monitor-view .day-picker { flex: none; white-space: nowrap; }
-#monitor-view .day-picker input { height: var(--toolbar-height); }
-#monitor-view .heading-actions { margin-left: auto; }
-#monitor-view .heading-actions .button {
-  height: var(--toolbar-height);
-  min-height: var(--toolbar-height);
-  padding-block: 0;
-}
 .dashboard-rail {
   grid-column: 2;
   grid-row: 1;

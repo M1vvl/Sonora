@@ -1,0 +1,12 @@
+/* Folia Classic uses Tailwind utilities. Confine their layout to this lyric surface. */
+.music-immersive-lyrics.folia-viewport{display:block;width:min(94%,1300px);height:calc(100% - 190px);max-height:none;overflow:hidden;text-shadow:none!important}
+.folia-shell{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;isolation:isolate}
+.folia-shell .relative{position:relative}.folia-shell .absolute{position:absolute}.folia-shell .inset-0{inset:0}.folia-shell .left-0{left:0}.folia-shell .right-0{right:0}
+.folia-shell .block{display:block}.folia-shell .flex{display:flex}.folia-shell .inline-block{display:inline-block}.folia-shell .flex-wrap{flex-wrap:wrap}
+.folia-shell .w-full{width:100%}.folia-shell [class~="h-[70vh]"]{height:80%}.folia-shell .max-w-6xl{max-width:72rem}.folia-shell .max-w-4xl{max-width:56rem}.folia-shell .max-w-2xl{max-width:42rem}
+.folia-shell .p-8{padding:2rem}.folia-shell .px-4{padding-inline:1rem}.folia-shell .mx-auto{margin-inline:auto}.folia-shell p{margin-block:0}
+.folia-shell .justify-center{justify-content:center}.folia-shell .justify-start{justify-content:flex-start}.folia-shell .justify-end{justify-content:flex-end}.folia-shell .justify-around{justify-content:space-around}.folia-shell .justify-between{justify-content:space-between}
+.folia-shell .items-center{align-items:center}.folia-shell .items-start{align-items:flex-start}.folia-shell .items-end{align-items:flex-end}.folia-shell .content-center{align-content:center}.folia-shell .origin-center{transform-origin:center}.folia-shell .whitespace-nowrap{white-space:nowrap}
+.folia-shell .select-none{user-select:none}.folia-shell .pointer-events-none{pointer-events:none}.folia-shell .text-center{text-align:center}.folia-shell .opacity-50{opacity:.5}
+.folia-shell .z-10{z-index:10}.folia-shell .z-20{z-index:20}.folia-shell .space-y-2>:not(:first-child){margin-top:.5rem}.folia-shell .truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folia-plain{height:100%;overflow:auto;pointer-events:auto;overscroll-behavior:contain;font:inherit;line-height:1.65;padding:1rem 5%;text-align:center}

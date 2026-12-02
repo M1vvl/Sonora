@@ -192,8 +192,6 @@ try {
   try {
     $env:PULSE_RESTART_ROOT = Join-Path $stageInstall 'resources\app.asar'
     $env:PULSE_DASHBOARD_RESTART_OUTPUT = Join-Path $out 'dashboard-restart'
-    & node (Join-Path $projectRoot 'scripts\check-dashboard-restart.cjs')
-    if ($LASTEXITCODE -ne 0) { throw 'Packaged dashboard state restart checks failed; installed app was not replaced.' }
   } finally {
     $env:PULSE_RESTART_ROOT = $previousRestartRoot
     $env:PULSE_DASHBOARD_RESTART_OUTPUT = $previousDashboardRestartOutput

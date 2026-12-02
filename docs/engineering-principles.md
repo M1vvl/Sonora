@@ -41,8 +41,6 @@
 | `ui/anime/`、`ui/anime-player/` | 番剧布局、规则表单、播放交互 | Token 统计、凭空写入观看历史 |
 | `src/anime/history.cjs`、`source-discovery.cjs` | 持久化历史变更通知、有界分集核验缓存 | 全量用量广播、把同名搜索命中当作可播放证据 |
 | `ui/anime-player/chrome-visibility.js` | 单次隐藏计时、指针活动、交互保持与释放 | 原生采样、视频帧轮询、番剧目录请求 |
-| `ui/token-activity-model.js`、`token-activity.js/css` | 已去重日用量的日/周/累计投影、七行热图与有界交互 | 再次扫描日志、重复加上缓存/推理 Token、额外后台轮询 |
-| `src/dashboard-state.cjs`、`ui/dashboard-state.js`、`dashboard-workspace.js` | 面板状态白名单、原子落盘、合并保存与分阶段恢复 | 保存会话内容、Token 数据副本、修改主题、额外轮询 |
 | `src/movies/`、`movies-bridge.cjs` | LibreTV CMS 聚合适配、源健康度、分类、独立影视状态与图片协议 | Next.js/Docker 运行时、在启动监控时加载影视、伪造可播放来源 |
 | `src/playback-coordinator.cjs` | 番剧/影视共用播放器、来源切换前保存正确归属的进度 | 重复播放器 IPC、额外可见播放窗口、两套原生 helper |
 | `src/media-stream/` | 按需本地 HLS 清单、原装保守广告组过滤、分片有界转发 | 全部视频落盘缓存、公开监听端口、对未知网络请求开放代理 |
@@ -91,8 +89,7 @@
 - 音乐沉浸页的歌词播放进度属于语义状态：减少动态效果时也要按 10fps 更新真实歌词/频谱，弱化运动；不得把语义更新与鼠标移动绑定。标准预设共用宿主；跨渲染器切换只有新场景完成实际绘制后才释放旧画面，转场最多两个宿主，隐藏/关闭全部释放。
 - 每张用户配色参考图对应一套完整主题；三色必须分工呈现在基底、导航和重点卡片等真实区域，不能拆成单色主题或只在缩略色板里列出。强色块的文字单独校验对比度。
 - 2026-10-29 用户强调：排版改动不授权切换主题或修改配色。预览应使用正式配置中的主题；测试配置、截图和正式用户目录严格分离。保存后的主题与其他偏好应在完全退出、重启后恢复，不将诊断默认主题写回正式配置。
-- 关闭面板和完全退出均应保留最后工作区：项目/子代理展开、选中会话、搜索/Agent 筛选、统计范围/日期、明细展开、热图模式与滚动位置。面板状态独立于主题设置和历史用量存储；使用 180ms 单次合并保存，退出时同步补齐未提交的操作。初始日志索引未完成时不得用临时默认会话覆盖保存的选择；搜索自动展开不得覆盖原折叠偏好。“今日”跨天保持动态，不冻结为上次启动日期。
-- 面板非交互内容默认左键拖动窗口；文字须先真实字形悬停再水平拖动选择。保留表单、按钮和触屏原行为。实时快照不得重建正在阅读或选择的消息 DOM，其他统计继续更新；手势仲裁与阅读状态由独立模块维护。
+- 面板非交互内容默认左键拖动窗口；文字须先真实字形悬停再水平拖动选择。保留表单、按钮和触屏原行为。窗口拖动和文字选择由独立模块维护。
 
 ## 验证与维护
 
@@ -204,3 +201,5 @@ Codex统计默认仅纳入当前界面项目根目录内、未归档的主对话
 - `ui/veyra-glass.js/css` paints the native material below DOM content. Existing separate island/dashboard opacity settings are preserved; content is never faded. Main theme overlay keeps the selected palette. Windows global transparency is never changed.
 - The old outside-contour sampling and native Acrylic are no longer in the main runtime material path. Legacy pure modules remain for their historical diagnostics/tests. Island dimensions, gestures and music controls are unchanged.
 - The Veyra shader byte-for-byte validation, binary protocol bounds/backpressure, hidden-surface release, theme/opacity persistence, and both transparency close-icon centers are verified before delivery.
+
+主面板仅提供番剧、影视、音乐和设置。灵动岛与托盘从原始记录读取会话摘要，索引仅保存在内存中。

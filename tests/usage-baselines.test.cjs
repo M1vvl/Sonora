@@ -1,4 +1,8 @@
 'use strict';
+function aggregateUsage(sessions, field, range = "history") {
+  if (field === "costUSD" && sessions.some(session => session[range].unpricedTokens)) return null;
+  return sessions.reduce((sum, session) => sum + (session[range][field] || 0), 0);
+}
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -18,7 +22,7 @@ async function fixture(t) {
   const codexHome = path.join(folder, 'codex'), claudeHome = path.join(folder, 'claude');
   const day = path.join(codexHome, 'sessions', '2026', '10', '28');
   await fs.mkdir(day, { recursive: true });
-  const options = { codexHome, claudeHome, cachePath: path.join(folder, 'history-cache.json'), now: () => NOW };
+  const options = { codexHome, claudeHome, now: () => NOW };
   const monitor = createMonitor(options);
   t.after(() => monitor.stop());
   return { file: path.join(day, 's1.jsonl'), monitor, options };
@@ -30,9 +34,9 @@ test('modern counters starting from zero do not re-charge the older legacy basel
     + modern('r2', raw(50), raw(150)) + legacy(raw(1150), raw(50)));
   await monitor.refresh();
   const snapshot = monitor.getSnapshot();
-  assert.equal(snapshot.totals.total, 1150);
+  assert.equal(aggregateUsage(snapshot.sessions, "total"), 1150);
   assert.equal(snapshot.sessions[0].history.total, 1150);
-  assert.equal(snapshot.today.total, 1150);
+  assert.equal(aggregateUsage(snapshot.sessions, "total", "today"), 1150);
 });
 test('baseline separation preserves cached input and output accounting', async t => {
   const { file, monitor } = await fixture(t);
@@ -42,28 +46,27 @@ test('baseline separation preserves cached input and output accounting', async t
     + modern('r2', raw(50, 40, 5, 2), raw(150, 120, 15, 7))
     + legacy(raw(1150, 920, 115, 57), raw(50, 40, 5, 2)));
   await monitor.refresh();
-  const total = monitor.getSnapshot().totals;
-  assert.equal(total.input, 1150);
-  assert.equal(total.cached, 920);
-  assert.equal(total.output, 115);
-  assert.equal(total.reasoning, 57);
-  assert.equal(total.total, 1265);
-  assert.ok(Math.abs(total.costUSD - 0.001702) < 1e-12);
+  const sessions = monitor.getSnapshot().sessions;
+  assert.equal(aggregateUsage(sessions, "input"), 1150);
+  assert.equal(aggregateUsage(sessions, "cached"), 920);
+  assert.equal(aggregateUsage(sessions, "output"), 115);
+  assert.equal(aggregateUsage(sessions, "reasoning"), 57);
+  assert.equal(aggregateUsage(sessions, "total"), 1265);
+  assert.ok(Math.abs(aggregateUsage(sessions, "costUSD") - 0.001702) < 1e-12);
 });
-test('pending modern charges survive cache restart before their legacy mirror arrives', async t => {
+test('pending modern charges survive a restart before their legacy mirror arrives', async t => {
   const { file, monitor, options } = await fixture(t);
   await fs.writeFile(file, header + legacy(raw(1000)) + modern('r1', raw(100), raw(100)));
   await monitor.refresh();
-  assert.equal(monitor.getSnapshot().totals.total, 1100);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "total"), 1100);
   monitor.stop();
   const restarted = createMonitor(options); t.after(() => restarted.stop());
   await fs.appendFile(file, legacy(raw(1100), raw(100)));
   await restarted.refresh();
-  assert.equal(restarted.getSnapshot().diagnostics.cacheRestored, 1);
-  assert.equal(restarted.getSnapshot().totals.total, 1100);
+  assert.equal(aggregateUsage(restarted.getSnapshot().sessions, "total"), 1100);
   await fs.appendFile(file, legacy(raw(1120), raw(20)));
   await restarted.refresh();
-  assert.equal(restarted.getSnapshot().totals.total, 1120);
+  assert.equal(aggregateUsage(restarted.getSnapshot().sessions, "total"), 1120);
 });
 test('a duplicate modern record does not reserve another pending legacy deduction', async t => {
   const { file, monitor } = await fixture(t);
@@ -71,5 +74,5 @@ test('a duplicate modern record does not reserve another pending legacy deductio
     + modern('r1', raw(100), raw(100)) + modern('r1', raw(100), raw(100))
     + legacy(raw(1100), raw(100)) + legacy(raw(1200), raw(100)));
   await monitor.refresh();
-  assert.equal(monitor.getSnapshot().totals.total, 1200);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "total"), 1200);
 });

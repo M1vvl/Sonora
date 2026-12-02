@@ -30,12 +30,12 @@ function createCatalog(network,getSettings) {
     const token=generation;
     const promise=loader().then(value=>{
       if(token!==generation)throw Object.assign(new Error('目录请求已取消'),{name:'AbortError'});
-      cache.set(key,{time:Date.now(),value});while(cache.size>64)cache.delete(cache.keys().next().value);return value;
+      if(ttl>0){cache.set(key,{time:Date.now(),value});while(cache.size>64)cache.delete(cache.keys().next().value);}return value;
     }).finally(()=>{if(pending.get(key)===promise)pending.delete(key);});
     pending.set(key,promise);return promise;
   }
   async function officialSearch(query,tag,offset,mode) {
-    const data=await network.json('https://api.bgm.tv/v0/search/subjects?limit='+SEARCH_LIMIT+'&offset='+offset,{method:'POST',ech:mode!=='direct',headers:{'content-type':'application/json','user-agent':UA},body:JSON.stringify({keyword:query,sort:'heat',filter:{type:[2],tag:tag?[tag]:[],rank:['>=0','<=99999'],nsfw:false}})});
+    const data=await network.json('https://api.bgm.tv/v0/search/subjects?limit='+SEARCH_LIMIT+'&offset='+offset,{cache:'no-store',method:'POST',ech:mode!=='direct',headers:{'content-type':'application/json','user-agent':UA},body:JSON.stringify({keyword:query,sort:'heat',filter:{type:[2],tag:tag?[tag]:[],rank:['>=0','<=99999'],nsfw:false}})});
     return {...pagination(data,offset,SEARCH_LIMIT),notice:mode==='mirror'?'搜索使用 Bangumi 官方公开接口与 ECH；Kazumi 镜像搜索需要其发行版签名。':undefined};
   }
   async function list({category='热门',query='',offset=0}={}) {
@@ -50,7 +50,7 @@ function createCatalog(network,getSettings) {
         if(tag&&categoryRoutes.get(tag)==='official')return officialSearch('',tag,offset,mode);
         const url=new URL(MIRROR+'/kazumi/v1/popular/subjects');url.searchParams.set('limit',String(BROWSE_LIMIT));url.searchParams.set('offset',String(offset));if(tag)url.searchParams.set('tag',tag);
         let result;
-        try{result=pagination(await network.json(url.toString()),offset,BROWSE_LIMIT);}catch(error){
+        try{result=pagination(await network.json(url.toString(),{cache:'no-store'}),offset,BROWSE_LIMIT);}catch(error){
           if(error.name==='AbortError'||!tag||offset!==0)throw error;
           const fallback=await officialSearch('',tag,0,mode);if(routeGeneration===generation)categoryRoutes.set(tag,'official');return fallback;
         }
@@ -60,7 +60,7 @@ function createCatalog(network,getSettings) {
         return result;
       }
       return officialSearch(query,tag,offset,mode);
-    });
+    },!tag&&!query?0:5*60*1000);
   }
   async function detail(id){id=Number(id);if(!Number.isSafeInteger(id)||id<=0)throw new Error('无效的番剧编号');const mode=getSettings().bangumi;return cached('detail:'+mode+':'+id,async()=>{const url=(mode==='mirror'?MIRROR+'/p1':'https://api.bgm.tv/v0')+'/subjects/'+id;return normalizeSubject(await network.json(url,{ech:mode==='ech'}));},15*60*1000);}
   function cancelPending(){generation++;pending.clear();}

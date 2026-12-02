@@ -48,6 +48,7 @@
   "visualEnabled": true,
   
   "transportGlass": 0.2,
+  "lyricRenderer": "folia",
   "lyricMode": "immersive",
   "lyricLines": 7,
   "translationMode": "current",
@@ -152,6 +153,7 @@
 });
   const FIELDS = Object.freeze({
   "lyrics": [
+    ["显示与翻译","lyricRenderer","歌词样式",{"folia":"Folia · 流光","original":"原版立体歌词"}],
     [
       "显示与翻译",
       "lyricMode",
@@ -923,6 +925,7 @@
  sonicGroundColorMode:["cover","custom"],
   
   "preset": ["cover","topography"],
+  "lyricRenderer": ["folia", "original"],
   "lyricMode": [
     "off",
     "single",

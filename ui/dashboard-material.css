@@ -43,16 +43,16 @@ html[data-dashboard-glass="true"] .app-shell::before {
 html[data-dashboard-glass="true"] :is(.topbar,.content-scroll,.music-view,.music-body,.music-workspace-host) { background:transparent; }
 /* The immersive transport owns its rounded material; never paint its
    rectangular positioning wrapper as a dashboard panel. */
-html[data-dashboard-glass="true"] :is(.panel,.stat-card,.billing-strip,.history-overview,.theme-option,.anime-side-panel,.movie-side-panel,.music-listening,.music-lyrics-host,.music-player,.music-login-sheet,.music-account-card,.music-library-panel,.music-visual-panel) {
+html[data-dashboard-glass="true"] :is(.panel,.theme-option,.anime-side-panel,.movie-side-panel,.music-listening,.music-lyrics-host,.music-player,.music-login-sheet,.music-account-card,.music-library-panel,.music-visual-panel) {
   background:color-mix(in srgb,var(--surface) var(--dashboard-panel-tint,35%),transparent);
   border-color:color-mix(in srgb,var(--border) 72%,#ffffff70);
   box-shadow:inset 0 1px 1px #ffffff27,inset 0 -1px 1px #ffffff0d,0 4px 16px #0000000c;
   backdrop-filter:var(--frosted-glass-filter);
 }
 html[data-dashboard-glass="true"] .theme-option { backdrop-filter:none; }
-html[data-dashboard-glass="true"] :is(.scope-summary,.range-tabs,.session-row.selected,.event,.music-platform-row) { background:color-mix(in srgb,var(--surface-raised) var(--dashboard-nested-tint,17%),transparent); }
+html[data-dashboard-glass="true"] :is(.music-platform-row) { background:color-mix(in srgb,var(--surface-raised) var(--dashboard-nested-tint,17%),transparent); }
 html[data-dashboard-glass="true"] .dashboard-rail { background:color-mix(in srgb,var(--rail-bg) var(--dashboard-rail-tint,78%),transparent); }
-html[data-dashboard-glass="true"][data-interface-theme] #stats-grid>.stat-card:nth-child(2) { background:color-mix(in srgb,var(--feature-bg) var(--dashboard-rail-tint,78%),transparent); }
+
 html[data-dashboard-glass="true"] .music-immersive { background-color:color-mix(in srgb,var(--bg) var(--dashboard-tint,60%),transparent); }
 .theme-panel-header,.material-actions { display:flex;align-items:center;gap:12px; }
 .theme-panel-header { justify-content:space-between;margin-bottom:8px; }

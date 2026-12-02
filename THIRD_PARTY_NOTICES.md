@@ -58,3 +58,7 @@ The distributable includes resources/corresponding-source.zip containing applica
 
 Veyra Liquid Glass: native optical renderer and capture pipeline migrated from the user's Veyra project. See native/liquid-glass/NOTICE.md and migration.json. Vortice, SharpGen and Windows/.NET runtime notices: assets/licenses/veyra.
 
+
+## Folia Luminous
+
+The immersive lyric style uses the Classic visualizer, GlowWord, timed lyric layout and subtitle components from chthollyphile/folia-major, licensed under AGPL-3.0. The adapted source, build script and lockfile are in scripts/folia. Sonara supplies the playback clock, display settings, shell layout and subtitle position. The bundled React and Motion dependency licenses are in ui/music/folia/NOTICES.txt.

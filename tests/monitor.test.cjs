@@ -1,4 +1,8 @@
 'use strict';
+function aggregateUsage(sessions, field, range = "history") {
+  if (field === "costUSD" && sessions.some(session => session[range].unpricedTokens)) return null;
+  return sessions.reduce((sum, session) => sum + (session[range][field] || 0), 0);
+}
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
@@ -42,7 +46,7 @@ test('modern usage records and mirrored legacy token_count count once; inherited
     + line('token_usage_record', { thread_id: 's1', response_id: 'response1', usage: tokens, thread_token_usage: tokens }));
   await monitor.refresh();
   const snapshot = monitor.getSnapshot();
-  assert.equal(snapshot.totals.total, 1200);
+  assert.equal(aggregateUsage(snapshot.sessions, "total"), 1200);
   assert.equal(snapshot.sessions[0].usageRequests, 1);
   assert.equal(snapshot.sessions[0].rateLimits.plan_type, 'plus');
   assert.ok(!JSON.stringify(snapshot).includes('secret'));
@@ -59,13 +63,12 @@ test('legacy duplicates, cumulative resets, and model changes preserve correct d
     + tokenEvent(raw(100, 30, 20), raw(50, 10, 10)));
   await monitor.refresh();
   const snapshot = monitor.getSnapshot();
-  assert.equal(snapshot.totals.input, 350);
-  assert.equal(snapshot.totals.output, 60);
-  assert.equal(snapshot.totals.total, 410);
-  assert.equal(snapshot.totals.unpricedTokens, 60);
-  assert.equal(snapshot.totals.costUSD, null);
-  assert.ok(snapshot.totals.knownCostUSD > 0);
-  assert.equal(snapshot.byModel.length, 2);
+  assert.equal(aggregateUsage(snapshot.sessions, "input"), 350);
+  assert.equal(aggregateUsage(snapshot.sessions, "output"), 60);
+  assert.equal(aggregateUsage(snapshot.sessions, "total"), 410);
+  assert.equal(aggregateUsage(snapshot.sessions, "unpricedTokens"), 60);
+  assert.equal(aggregateUsage(snapshot.sessions, "costUSD"), null);
+  assert.ok(aggregateUsage(snapshot.sessions, "knownCostUSD") > 0);
 });
 test('incremental tails buffer partial UTF-8 and partial JSON lines until newline', async t => {
   const { day, monitor } = await fixture(t);
@@ -83,7 +86,7 @@ test('incremental tails buffer partial UTF-8 and partial JSON lines until newlin
   assert.equal(monitor.getSnapshot().diagnostics.malformedLines, 0);
   await fs.appendFile(file, line('token_usage_record', { thread_id: 's1', response_id: 'one', usage: raw(50, 30, 10), thread_token_usage: raw(50, 30, 10) }));
   await monitor.refresh(); await monitor.refresh();
-  assert.equal(monitor.getSnapshot().totals.total, 60);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "total"), 60);
 });
 test('file truncation replaces rather than adds previous usage', async t => {
   const { day, monitor } = await fixture(t);
@@ -92,7 +95,7 @@ test('file truncation replaces rather than adds previous usage', async t => {
   await monitor.refresh();
   await fs.writeFile(file, header() + line('token_usage_record', { thread_id: 's1', response_id: 'b', usage: raw(20, 0, 5), thread_token_usage: raw(20, 0, 5) }));
   await monitor.refresh();
-  assert.equal(monitor.getSnapshot().totals.total, 25);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "total"), 25);
 });
 test('Claude input adds cache read/write, repeated streaming message usage updates once, and unverified models stay unpriced', async t => {
   const { claudeHome, monitor } = await fixture(t);
@@ -101,12 +104,12 @@ test('Claude input adds cache read/write, repeated streaming message usage updat
   await fs.writeFile(file, assistant(2) + assistant(8));
   await monitor.refresh();
   const snapshot = monitor.getSnapshot();
-  assert.equal(snapshot.totals.input, 60);
-  assert.equal(snapshot.totals.cached, 30);
-  assert.equal(snapshot.totals.output, 8);
-  assert.equal(snapshot.totals.total, 68);
+  assert.equal(aggregateUsage(snapshot.sessions, "input"), 60);
+  assert.equal(aggregateUsage(snapshot.sessions, "cached"), 30);
+  assert.equal(aggregateUsage(snapshot.sessions, "output"), 8);
+  assert.equal(aggregateUsage(snapshot.sessions, "total"), 68);
   assert.equal(snapshot.sessions[0].usageRequests, 1);
-  assert.equal(snapshot.totals.costUSD, null);
+  assert.equal(aggregateUsage(snapshot.sessions, "costUSD"), null);
 });
 test('snapshots redact credentials and omit tool arguments/results', async t => {
   const { day, monitor } = await fixture(t);
@@ -145,17 +148,17 @@ test('inherited modern snapshots remain a baseline across repeated legacy mirror
   const file = path.join(day, 'inherit.jsonl');
   await fs.writeFile(file, header() + line('token_usage_record', { thread_id: 'parent', response_id: 'parent1', usage: token(100), thread_token_usage: token(100) }) + legacy(100) + legacy(100));
   await monitor.refresh();
-  assert.equal(monitor.getSnapshot().totals.total, 0);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "total"), 0);
   await fs.appendFile(file, legacy(120, 20));
   await monitor.refresh();
-  assert.equal(monitor.getSnapshot().totals.total, 20);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "total"), 20);
 });
 test('an out-of-order duplicate modern record cannot rewind the cumulative legacy baseline', async t => {
   const { day, monitor } = await fixture(t);
   const record = (response, current) => line('token_usage_record', { thread_id: 's1', response_id: response, usage: raw(100, 0, 0), thread_token_usage: raw(current, 0, 0) });
   await fs.writeFile(path.join(day, 'replay.jsonl'), header() + record('r1', 100) + record('r2', 200) + record('r1', 100) + line('event_msg', { type: 'token_count', info: { total_token_usage: raw(200, 0, 0), last_token_usage: raw(100, 0, 0) } }));
   await monitor.refresh();
-  assert.equal(monitor.getSnapshot().totals.total, 200);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "total"), 200);
 });
 test('canonical records retain surviving duplicate sources after the original source is rewritten', async t => {
   const { day, monitor } = await fixture(t);
@@ -164,10 +167,10 @@ test('canonical records retain surviving duplicate sources after the original so
   await fs.writeFile(a, header() + record('shared', 100) + '\n'.repeat(200));
   await fs.writeFile(b, header() + record('shared', 100));
   await monitor.refresh();
-  assert.equal(monitor.getSnapshot().totals.total, 100);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "total"), 100);
   await fs.writeFile(a, header() + record('new', 20));
   await monitor.refresh();
-  assert.equal(monitor.getSnapshot().totals.total, 120);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "total"), 120);
 });
 test('modern records without cumulative counters do not cause their legacy mirror to count again', async t => {
   const { day, monitor } = await fixture(t);
@@ -176,7 +179,7 @@ test('modern records without cumulative counters do not cause their legacy mirro
     + line('token_usage_record', { thread_id: 's1', response_id: 'r2', usage: raw(20, 0, 0) })
     + line('event_msg', { type: 'token_count', info: { total_token_usage: raw(120, 0, 0), last_token_usage: raw(20, 0, 0) } }));
   await monitor.refresh();
-  assert.equal(monitor.getSnapshot().totals.total, 120);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "total"), 120);
 });
 test('a bounded tail beginning exactly at a JSON line does not drop that first complete record', async t => {
   const { day, claudeHome } = await fixture(t);
@@ -185,7 +188,7 @@ test('a bounded tail beginning exactly at a JSON line does not drop that first c
   const monitor = createMonitor({ codexHome: path.resolve(day, '..', '..', '..', '..'), claudeHome, now: () => NOW, historyDays: 1, maxInitialBytes: Buffer.byteLength(record) });
   t.after(() => monitor.stop());
   await monitor.refresh();
-  assert.equal(monitor.getSnapshot().totals.total, 100);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "total"), 100);
 });
 test('skipped malformed records remain marked partial after rediscovery', async t => {
   const { day, monitor } = await fixture(t);
@@ -207,7 +210,7 @@ test('a new legacy request with identical usage is not mistaken for a known cumu
     + line('token_usage_record', { thread_id: 's1', response_id: 'r1', usage: raw(100, 0, 0), thread_token_usage: raw(100, 0, 0) })
     + line('event_msg', { type: 'token_count', info: { total_token_usage: raw(200, 0, 0), last_token_usage: raw(100, 0, 0) } }, '2026-10-28T03:00:01Z'));
   await monitor.refresh();
-  assert.equal(monitor.getSnapshot().totals.total, 200);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "total"), 200);
 });
 test('cross-file Claude streaming snapshots select the complete message usage', async t => {
   const { claudeHome, monitor } = await fixture(t);
@@ -215,6 +218,6 @@ test('cross-file Claude streaming snapshots select the complete message usage', 
   await fs.writeFile(path.join(claudeHome, 'projects', 'test', 'a.jsonl'), assistant(2));
   await fs.writeFile(path.join(claudeHome, 'projects', 'test', 'b.jsonl'), assistant(8));
   await monitor.refresh();
-  assert.equal(monitor.getSnapshot().totals.total, 18);
-  assert.equal(monitor.getSnapshot().totals.output, 8);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "total"), 18);
+  assert.equal(aggregateUsage(monitor.getSnapshot().sessions, "output"), 8);
 });
