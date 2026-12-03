@@ -50,7 +50,7 @@
   }
   function get(value) { return themes[normalize(value)]; }
 
-  // Applying is deliberately local: no storage, IPC, OS preference, or island changes.
+  // Applying is deliberately local: no storage, IPC or OS preference changes.
   function apply(root, value) {
     if (!root || typeof root.setAttribute !== 'function' || typeof root.style?.setProperty !== 'function') throw new TypeError('A dashboard root element is required');
     const theme = get(typeof value === 'object' && value ? value.id : value);

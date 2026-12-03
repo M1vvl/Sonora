@@ -2,20 +2,20 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {installMusicBridge}=require('../src/music-bridge.cjs');
 
-function fixture(t,{fetchImpl=async()=>new Response(new Uint8Array([1,2,3]),{headers:{'Content-Type':'image/png'}}),requestImpl,platform,decoderFactory,pilotFactory}={}){
+function fixture(t,{fetchImpl=async()=>new Response(new Uint8Array([1,2,3]),{headers:{'Content-Type':'image/png'}}),requestImpl,platform,decoderFactory}={}){
   const handlers=new Map(),protocols=new Map(),calls=[],events=[],fetches=[];
-  let options,created=0,sessionCount=0,connectionsClosed=0,disposed=0;const mediaUpdates=[];
+  let options,created=0,sessionCount=0,connectionsClosed=0,disposed=0;
   const apiSession={setPermissionRequestHandler(fn){this.permission=fn;},setPermissionCheckHandler(fn){this.check=fn;},fetch(url,init){fetches.push({url,init});return fetchImpl(url,init);},async closeAllConnections(){connectionsClosed++;}};
   const service={request:async(action,payload)=>{calls.push({action,payload});return requestImpl?requestImpl(action,payload):{state:'signedOut',profile:null};},getState:()=>({state:'signedOut'}),async dispose(){disposed++;}};
   const web={isDestroyed:()=>false,send:(...args)=>events.push(args)};
-  const bridge=installMusicBridge({dataDir:'isolated-test-only',isDashboard:event=>event.trusted===true,getHostWindow:()=>({webContents:web}),onMediaState:value=>mediaUpdates.push(value),electron:{
+  const bridge=installMusicBridge({dataDir:'isolated-test-only',isDashboard:event=>event.trusted===true,getHostWindow:()=>({webContents:web}),electron:{
     ipcMain:{handle:(key,fn)=>handlers.set(key,fn),removeHandler:key=>handlers.delete(key)},
     protocol:{handle:(key,fn)=>protocols.set(key,fn),unhandle:key=>protocols.delete(key)},
     session:{fromPartition(name,options){assert.equal(name,'pulse-music-auth');assert.deepEqual(options,{cache:false});sessionCount++;return apiSession;}},
     safeStorage:{encryptString:value=>Buffer.from('encrypted:'+value),decryptString:buffer=>buffer.toString().slice(10),isEncryptionAvailable:()=>true}
-  },factories:{createService(value){created++;options=value;return service;},...(platform?{createPlatformLogin:()=>platform}:{}),...(decoderFactory?{createQishuiStream:decoderFactory}:{}),...(pilotFactory?{createSpotifyBrowserPilot:pilotFactory}:{})}});
+  },factories:{createService(value){created++;options=value;return service;},...(platform?{createPlatformLogin:()=>platform}:{}),...(decoderFactory?{createQishuiStream:decoderFactory}:{})}});
   t.after(()=>bridge.dispose());
-  return {bridge,handlers,protocols,calls,events,fetches,apiSession,mediaUpdates,get options(){return options;},get created(){return created;},get sessionCount(){return sessionCount;},get disposed(){return disposed;},get connectionsClosed(){return connectionsClosed;},invoke:(action,payload,event={trusted:true})=>handlers.get('pulse:music')(event,action,payload),image:(url,method='GET')=>protocols.get('pulse-music-image')({method,url:'pulse-music-image://image?url='+encodeURIComponent(url)})};
+  return {bridge,handlers,protocols,calls,events,fetches,apiSession,get options(){return options;},get created(){return created;},get sessionCount(){return sessionCount;},get disposed(){return disposed;},get connectionsClosed(){return connectionsClosed;},invoke:(action,payload,event={trusted:true})=>handlers.get('pulse:music')(event,action,payload),image:(url,method='GET')=>protocols.get('pulse-music-image')({method,url:'pulse-music-image://image?url='+encodeURIComponent(url)})};
 }
 
 test('music bridge registers locally without loading account service or creating a network session',async t=>{
@@ -23,21 +23,6 @@ test('music bridge registers locally without loading account service or creating
   f.bridge.cancel();await f.invoke('cancelQR',{});assert.equal(f.created,0);
   await assert.rejects(f.invoke('bootstrap',{}, {trusted:false}),/Untrusted/);
   assert.match((await f.invoke('loginCookie',{cookie:'never accepted'})).error,/无效/);assert.equal(f.created,0);
-});
-
-test('island playback relay accepts only the local panel reply and cancels pending commands on close',async t=>{
-  const f=fixture(t),pending=f.bridge.control('seek',{songId:'track',position:18});
-  const message=f.events.find(value=>value[0]==='pulse:music-control')[1];assert.equal(message.songId,'track');assert.equal(message.position,18);assert.equal(f.created,0);
-  const reply=f.handlers.get('pulse:music-control-result');assert.throws(()=>reply({trusted:false},message.id,{ok:true}),/Untrusted/);
-  reply({trusted:true},message.id,{ok:true});assert.deepEqual(await pending,{ok:true});
-  const later=f.bridge.control('next',{songId:'track'});f.bridge.cancel();assert.match((await later).error,/关闭/);
-  assert.match((await f.bridge.control('shell',{songId:'track'})).error,/不可用/);
-});
-
-test('now playing publishes metadata through the trusted bridge without starting the account service',async t=>{
-  const f=fixture(t),value={id:'1',title:'Song',playing:true,position:9,duration:100};
-  assert.deepEqual(await f.invoke('nowPlaying',value),{accepted:true});assert.equal(f.mediaUpdates.at(-1),value);assert.equal(f.created,0);
-  await assert.rejects(f.invoke('nowPlaying',value,{trusted:false}),/Untrusted/);f.bridge.cancel();assert.equal(f.mediaUpdates.at(-1),null);
 });
 
 test('embedded provider requests stay local and expose only opaque authorized audio URLs',async t=>{
@@ -225,10 +210,10 @@ test('dashboard lifetime sees pending playback and background cleanup keeps the 
 
 
 test('favorites route by the playing song ID, reject mismatched platforms and never fall back to NetEase',async t=>{
- const calls=[],id='spotify:1234567890ABCDEFGHIJKL';
+ const calls=[],id='qishui:12345';
  const platform={request:async payload=>{calls.push(payload);return {id:payload.id,liked:payload.liked};},dispose:async()=>{}};
  const f=fixture(t,{platform,requestImpl:async()=>{throw new Error('must not mutate NetEase');}});
- assert.deepEqual(await f.invoke('like',{id,source:'spotify',liked:true}),{id,liked:true});assert.equal(calls[0].provider,'spotify');assert.equal(calls[0].action,'like');
+ assert.deepEqual(await f.invoke('like',{id,source:'qishui',liked:true}),{id,liked:true});assert.equal(calls[0].provider,'qishui');assert.equal(calls[0].action,'like');
  assert.match((await f.invoke('like',{id,source:'qq',liked:false})).error,/不匹配/);assert.equal(calls.length,1);
  for(const [provider,key] of [['qq','FixtureMid'],['kugou','abcdef0123456789abcdef0123456789'],['qishui','123456789']]){
    const track=provider+':'+key;assert.deepEqual(await f.invoke('like',{id:track,source:provider,liked:true}),{id:track,liked:true});assert.equal(calls.at(-1).provider,provider);
@@ -236,34 +221,3 @@ test('favorites route by the playing song ID, reject mismatched platforms and ne
  assert.equal(calls.length,4);assert.equal(f.calls.length,0);
 });
 
-// The adapter is selected through the normal UI IPC; no separate pilot action.
-test('selecting a logged-in Spotify account automatically enables the native catalog and shared playback/actions', async t => {
- const calls=[];
- const profile={userId:'owner',nickname:'Listener'};
- const song={id:'spotify:1234567890ABCDEFGHIJKL',title:'Song',artist:'Artist',source:'spotify'};
- let enabled=false,starts=0,disposed=false,preferences={activeProvider:'netease'};
- const platform={async status(){return {provider:'spotify',webAuthenticated:true,webProfile:profile,apiConnected:false};},async request(){throw new Error('The Web API must not be used by the DOM bridge');},async dispose(){}};
- const pilot={get enabled(){return enabled;},async start(value){assert.deepEqual(value,profile);if(!enabled)starts++;enabled=true;},async request(value){calls.push(value);if(value.action==='home')return {playlists:[{id:'spotify:ABCDEFGHIJKLMNOPQRSTUV',title:'Mix'}],songs:[song],discoveryModes:[]};if(value.action==='play')return {remote:true,song,qualityLabel:'Spotify 官方网页'};if(value.action==='playlists')return {playlists:[]};if(value.action==='like')return {id:song.id,liked:value.liked};return {ok:true};},async dispose(){disposed=true;}};
- const f=fixture(t,{platform,pilotFactory:()=>pilot,requestImpl:async(action,payload)=>{if(action==='preferences'){preferences={...preferences,...payload};return {preferences};}return {};}});
- const selected=await f.invoke('selectProvider',{provider:'spotify'});
- assert.equal(selected.browserBridge,true);assert.equal(selected.webPlayer,false);assert.equal(starts,1);
- const home=await f.invoke('home',{});assert.equal(home.provider,'spotify');assert.equal(home.songs[0].id,song.id);assert.notEqual(home.webPlayer,true);
- assert.equal((await f.invoke('play',{id:song.id,source:'spotify'})).remote,true);assert(f.bridge.hasPlayback());
- assert.deepEqual(await f.invoke('like',{id:song.id,source:'spotify',liked:true}),{id:song.id,liked:true});
- await f.invoke('userPlaylists',{source:'spotify',songId:song.id});assert(calls.some(value=>value.action==='playlists'&&value.songId===song.id));
- await f.bridge.dispose();assert(disposed);
-});
-
-test('normal Spotify lyric IPC uses the same-recording catalog lookup without changing the playing source',async t=>{
- const song={id:'spotify:1234567890ABCDEFGHIJKL',title:'Matched Song',artist:'Artist',duration:193,source:'spotify'};
- let enabled=false;
- const platform={status:async()=>({provider:'spotify',webAuthenticated:true,webProfile:{userId:'owned',nickname:'Owner'}}),request:async()=>{throw new Error('Wrong provider route');},async dispose(){}};
- const f=fixture(t,{platform,pilotFactory:options=>({get enabled(){return enabled;},async start(){enabled=true;},async request(payload){if(payload.action==='lyrics')return options.lookupLyrics(song);return {songs:[song],playlists:[]};},async dispose(){}}),requestImpl:async(action,payload)=>{
-   if(action==='search')return {songs:[{id:'123',title:song.title,artist:song.artist,duration:193}]};
-   if(action==='lyrics'){assert.equal(payload.id,'123');return {lines:[{time:1,text:'Timed line'}],timingSource:'lrc-line'};}
-   return {};
- }});
- await f.invoke('selectProvider',{provider:'spotify'});
- const result=await f.invoke('lyrics',{id:song.id,song});assert.equal(result.lines[0].time,1);assert.equal(result.lyricSource,'netease');
- assert.equal(f.calls.some(value=>value.action==='play'||value.action==='like'),false);
-});

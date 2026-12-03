@@ -105,7 +105,7 @@ function createFlacStream({url,fetchImpl}){
     if(!formatPromise){
       preflight=new AbortController();
       const controller=preflight,timer=setTimeout(()=>controller.abort(),8000);
-      formatPromise=inspectFlac(fetchRange,controller.signal).finally(()=>{clearTimeout(timer);if(preflight===controller)preflight=null;});
+      formatPromise=inspectFlac(fetchRange,controller.signal).catch(error=>{formatPromise=null;throw error;}).finally(()=>{clearTimeout(timer);if(preflight===controller)preflight=null;});
     }
     return formatPromise;
   }

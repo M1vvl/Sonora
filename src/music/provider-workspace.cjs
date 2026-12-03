@@ -1,13 +1,13 @@
 'use strict';
 
-const PROVIDERS = Object.freeze(['netease', 'qq', 'kugou', 'qishui', 'spotify']);
-const LABELS = {qq: 'QQ 音乐', kugou: '酷狗音乐', qishui: '汽水音乐',spotify:'Spotify'};
+const PROVIDERS = Object.freeze(['netease', 'qq', 'kugou', 'qishui']);
+const LABELS = {qq: 'QQ 音乐', kugou: '酷狗音乐', qishui: '汽水音乐'};
 
 // Route the catalog separately from the current audio owner: switching accounts
 // changes future browsing, without destroying the song that is already playing.
-function createProviderWorkspace({requestNetease, requestPlatform, platformStatus, onChange = () => {}, now = Date.now}) {
+function createProviderWorkspace({requestNetease, requestPlatform, onChange = () => {}, now = Date.now}) {
   let selected = null, generation = 0, disposed = false, cached = null, pending = null;
-  let profile = null, verifiedAt = -Infinity, spotifyWeb = false;
+  let profile = null, verifiedAt = -Infinity;
   let commits = Promise.resolve();
   const alive = ticket => {if (disposed || ticket !== generation) throw new Error('音乐账号已切换，请重试');};
   async function provider() {
@@ -19,16 +19,6 @@ function createProviderWorkspace({requestNetease, requestPlatform, platformStatu
     return selected;
   }
   async function verify(source, ticket) {
-    // A Spotify website session belongs to the official player, not to our
-    // optional Web API adapter. Never require an app token just to browse it.
-    if (source === 'spotify' && platformStatus) {
-      const result = await platformStatus({provider: source});
-      alive(ticket);
-      if(result?.browserBridge && result.webAuthenticated && result.webProfile)return {provider:source,profile:result.webProfile,apiConnected:false,webAuthenticated:true,browserBridge:true,webPlayer:false};
-      if(result?.apiConnected && result.profile) return {provider:source,profile:result.profile,apiConnected:true,webPlayer:false};
-      if (!result?.webAuthenticated || !result.webProfile) throw new Error('请先登录 Spotify 官方网页');
-      return {provider: source, profile: result.webProfile, apiConnected: false, webAuthenticated: true, webPlayer: true};
-    }
     const result = source === 'netease' ? await requestNetease('bootstrap', {}) : await requestPlatform({provider: source, action: 'profile'});
     alive(ticket);
     if (source !== 'netease' && (!result?.apiConnected || !result.profile)) throw new Error('请先扫码登录并验证此平台账号');
@@ -43,7 +33,7 @@ function createProviderWorkspace({requestNetease, requestPlatform, platformStatu
         generation++;
         cached = pending = null;
       }
-      profile = result.profile; spotifyWeb = result.webPlayer===true; verifiedAt = now();
+      profile = result.profile; verifiedAt = now();
       return result;
     } catch (error) {
       alive(ticket);
@@ -75,7 +65,7 @@ function createProviderWorkspace({requestNetease, requestPlatform, platformStatu
       // the previous committed account and must expire at this boundary.
       generation++;
       cached = pending = null;
-      selected = source; profile = result.profile; spotifyWeb = result.webPlayer===true; verifiedAt = now();
+      selected = source; profile = result.profile; verifiedAt = now();
       onChange(result);
       return result;
     });
@@ -88,14 +78,7 @@ function createProviderWorkspace({requestNetease, requestPlatform, platformStatu
     if (pending?.provider === source) return pending.promise;
     const promise = (async () => {
       if (!profile || now() - verifiedAt > 60000) {
-        const value = await verify(source, ticket); profile = value.profile; spotifyWeb = value.webPlayer===true; verifiedAt = now();
-      }
-      if (source === 'spotify' && platformStatus && spotifyWeb) {
-        const saved = await requestNetease('preferences', {});
-        alive(ticket);
-        return {provider: source, profile, webPlayer: true, webAuthenticated: true,
-          songs: [], cards: [], playlists: [], recent: [], preferences: saved.preferences,
-          discoveryModes: [], recommendationMode: 'official-web'};
+        const value = await verify(source, ticket); profile = value.profile; verifiedAt = now();
       }
       let result;
       try {

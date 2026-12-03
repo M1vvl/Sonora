@@ -1,9 +1,9 @@
 'use strict';
 
 const {imageURL} = require('./media-policy.cjs');
-const FORMATS = {qq: /^[A-Za-z0-9]{1,64}$/, kugou: /^[a-fA-F0-9]{32}$/, qishui:/^[A-Za-z0-9_-]{1,90}$/, spotify:/^[A-Za-z0-9]{22}$/};
+const FORMATS = {qq: /^[A-Za-z0-9]{1,64}$/, kugou: /^[a-fA-F0-9]{32}$/, qishui:/^[A-Za-z0-9_-]{1,90}$/};
 function providerKey(value) {
-  const match = /^(qq|kugou|qishui|spotify):(.+)$/.exec(String(value || ''));
+  const match = /^(qq|kugou|qishui):(.+)$/.exec(String(value || ''));
   return match && FORMATS[match[1]].test(match[2]) ? {provider: match[1], id: match[2]} : null;
 }
 function providerSong(input) {
@@ -19,9 +19,10 @@ function providerSong(input) {
   const album = clean(input.album);
   if (album) song.album = album;
   if (typeof input.liked === 'boolean') song.liked = input.liked;
-  if (key.provider === 'spotify' && typeof input.browserRoute === 'string' && /^\/(?:playlist\/[A-Za-z0-9]{22}|collection\/tracks|search\/[^?#]{1,500})$/.test(input.browserRoute)) song.browserRoute = input.browserRoute;
-  if(key.provider==='spotify'&&Number.isSafeInteger(input.browserRow)&&input.browserRow>0&&input.browserRow<=10002)song.browserRow=input.browserRow;
-  if(key.provider==='qq'&&/^[A-Za-z0-9]{1,64}$/.test(String(input.mediaMid||'')))song.mediaMid=String(input.mediaMid);
+  if(key.provider==='qq'){
+    if(/^[A-Za-z0-9]{1,64}$/.test(String(input.mediaMid||'')))song.mediaMid=String(input.mediaMid);
+    if(Number.isSafeInteger(input.qqSongId)&&input.qqSongId>0)song.qqSongId=input.qqSongId;
+  }
   if(key.provider==='kugou'){
     for(const field of ['albumId','albumAudioId'])if(/^\d{1,20}$/.test(String(input[field]||'')))song[field]=String(input[field]);
     for(const field of ['hqHash','sqHash','resHash'])if(/^[a-fA-F0-9]{32}$/.test(String(input[field]||'')))song[field]=String(input[field]);

@@ -10,7 +10,7 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function runner(){
   const {spawn}=require('node:child_process'),electron=require('electron');
   const profile=path.join(out,'profile-'+Date.now());fs.mkdirSync(path.join(profile,'anime'),{recursive:true});
-  fs.writeFileSync(path.join(profile,'settings.json'),JSON.stringify({interfaceTheme:'electric-purple',islandEnabled:false,musicReactive:false,musicCover:false,islandEdge:'off',launchAtLogin:false}));
+  fs.writeFileSync(path.join(profile,'settings.json'),JSON.stringify({interfaceTheme:'electric-purple',launchAtLogin:false}));
   fs.writeFileSync(path.join(profile,'anime','player-settings.json'),JSON.stringify({mute:true}));
   const run=mode=>new Promise((resolve,reject)=>{
     const env={...process.env,PULSE_MOVIES_PROFILE:profile,CODEX_HOME:path.join(profile,'empty-codex'),CLAUDE_CONFIG_DIR:path.join(profile,'empty-claude')};delete env.ELECTRON_RUN_AS_NODE;

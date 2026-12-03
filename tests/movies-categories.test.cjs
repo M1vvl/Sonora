@@ -30,3 +30,23 @@ test('empty first recommendation page falls back, while exhausted later metadata
   const metadata=await fixture(t,async(url)=>{const u=new URL(url);if(u.hostname==='movie.douban.com')return json({subjects:Number(u.searchParams.get('page_start'))===0?Array.from({length:24},(_,i)=>({id:i+1,title:'推荐 '+i})):[]});throw new Error('metadata pagination must not switch providers');});
   const start=await metadata.request('catalog',{category:'热门'}),end=await metadata.request('catalog',{category:'热门',offset:start.nextOffset});assert.equal(end.items.length,0);assert.equal(end.hasMore,false);
 });
+
+test('regional TV catalog distinguishes US and UK on the same provider shelf',async t=>{
+  const series=(id,area)=>({...vod(id,'欧美剧'),vod_area:area});
+  const service=await fixture(t,async url=>{
+    const u=new URL(url);
+    if(u.searchParams.get('ac')==='list')return json({class:[{type_id:2,type_name:'电视剧'},{type_id:15,type_pid:2,type_name:'欧美剧'}]});
+    return json({page:1,pagecount:1,list:[series('1','美国'),series('2','英国'),series('3','欧美')]});
+  });
+  const us=await service.request('catalog',{category:'电视剧',region:'美剧'});
+  const uk=await service.request('catalog',{category:'电视剧',region:'英剧'});
+  assert.deepEqual(us.items.map(row=>row.area),['美国']);
+  assert.deepEqual(uk.items.map(row=>row.area),['英国']);
+});
+
+test('movie recommendations reject series markers, episodic sources and non-film categories',()=>{
+  const {isFilm}=require('../src/movies/kinds.cjs');
+  const movie={tags:['科幻片'],title:'流浪地球',score:8};
+  assert.ok(isFilm(movie));
+  for(const patch of [{tags:['欧美剧']},{title:'爱，死亡和机器人 第一季'},{title:"爱，死亡和机器人 第b'\\xe4\\xb8\\x80季"},{lines:[{episodes:[{title:'第01集'},{title:'第02集'}]}]}]) assert.equal(isFilm({...movie,...patch}),false);
+});

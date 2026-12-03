@@ -25,7 +25,7 @@ const SHADER_PRESETS = Object.freeze({
   ])
 });
 const DEFAULT_PLAYER_SETTINGS = Object.freeze({
-  superResolution: 'quality', outputResolution:'2160p', speed: 1, volume: 100, mute: false,
+  superResolution: 'quality', outputResolution:'2160p', speed: 1, volume: 40, mute: false,
   aspect: 'contain', brightness: 0, contrast: 0, saturation: 0, gamma: 0,
   hwdec: 'auto-safe', renderer: 'gpu-next'
 });

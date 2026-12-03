@@ -22,10 +22,9 @@
     if (current.duration > 0) position = Math.min(position, current.duration);
     projectedPosition = position;
     const input = {...current, position, time: (Number(current.time) || 0) + elapsed * 1000};
-    const preset = input.settings?.preset === 'topography' ? 7 : 0;
+    const preset = 0;
     const projected = PulseSourceSpace.prepare(input, dt, preset);
     PulseEmilyFrame.update(projected, dt);
-    window.PulseSonicHost?.update(input, dt);
     PulseSourceCover.step(dt);
     PulseSourceCover.set(projected.coverURL || '', projected);
     PulseSourceSpace.updateLyrics(projected, dt);
@@ -55,22 +54,12 @@
   function receive(event) {
     const input = event.data;
     if (disposed || event.source !== parent || input?.token !== token) return;
-    if (input.type === 'pulse-preset-ripple') {
-      if (current?.settings?.preset !== 'topography' || current.settings.visualEnabled === false) return;
-      if (![input.x, input.y, input.strength].every(Number.isFinite)) return;
-      const x = Math.max(-1, Math.min(1, input.x)) * 17;
-      const z = -Math.max(-1, Math.min(1, input.y)) * 17;
-      MineradioSonicTopography.pointerRipple(x, z, Math.max(.25, Math.min(3, input.strength)));
-      window.PulseEmilyRedraw();
-      return;
-    }
     if (input.type === 'pulse-preset-dispose') {
       disposed = true;
       stop();
       removeEventListener('message', receive);
       document.removeEventListener('visibilitychange', sync);
       delete window.PulseEmilyRedraw;
-      window.PulseSonicHost?.dispose();
       PulseSourceSpace.dispose();
       PulseSourceCover.dispose();
       PulseEmilyFrame.dispose();

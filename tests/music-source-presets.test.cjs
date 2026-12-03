@@ -44,10 +44,4 @@ test('Emily preset off hides both particle layers while retaining the lyric rend
  context.window.PulseEmilyFrame.update({settings:{visualEnabled:true,bloom:true}},1/60);
  assert.equal(particles.visible,true);assert.equal(bloomParticles.visible,true);
  assert.equal(resolutionChanges,1);assert.equal(ripples,1);
- context.window.PulseEmilyFrame.update({settings:{visualEnabled:true,preset:'topography',bloom:true}},1/60);
- assert.equal(particles.visible,true);assert.equal(bloomParticles.visible,true);
- assert.equal(uniforms.uPreset.value,7);
- assert.equal(resolutionChanges,1);assert.equal(ripples,2,'Sonic retains the source star-river clock');
- context.window.PulseEmilyFrame.update({settings:{visualEnabled:true,preset:'topography',backgroundStarRiver:false}},1/60);
- assert.equal(particles.visible,false);assert.equal(uniforms.uAlpha.value,1);
 });

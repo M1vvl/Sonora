@@ -12,21 +12,6 @@ function fixture(handlers={}){
  return {account,root,calls,played,providers,notices,dom,emit:value=>update?.(value),close(){account.dispose();dom.window.close();}};
 }
 
-test('official Spotify identity wins over an opaque optional API name and absent photo uses account initial',async()=>{
- const current={provider:'spotify',apiConnected:false,webAuthenticated:true,profile:{nickname:'316tfcu46djjuihydv755gg',userId:'owned'},webProfile:{nickname:'kietl',userId:'owned',avatarURL:''}};
- const f=fixture({providerState:async()=>current,platformStatus:async()=>current});
- try{
-  await f.account.activate();assert.equal(f.root.querySelector('.music-pill-name').textContent,'kietl');
-  assert.equal(f.root.querySelector('.music-pill-avatar .music-avatar-initial').textContent,'K');
-  assert.equal(f.root.querySelector('.music-pill-avatar img').hidden,true);
-  f.account.open();await settle();f.root.querySelector('[data-music-platform="spotify"]').click();await settle();
-  assert.equal(f.root.querySelector('.music-card-name').textContent,'kietl');assert.equal(f.root.querySelector('.music-card-avatar .music-avatar-initial').textContent,'K');
-  assert.equal(f.root.querySelector('.music-spotify-connect').hidden,true);
-  assert.equal(f.root.querySelector('.music-account-card').classList.contains('is-connected'),true);
-  for(const selector of ['.music-official-methods','.music-login-methods','.music-qr-region','.music-unavailable'])assert.equal(f.root.querySelector(selector).hidden,true);
- }finally{f.close();}
-});
-
 test('a same-platform identity change refreshes once and repeated workspace broadcasts do not reload it',async()=>{
  const first={userId:'owner-one',nickname:'Owner'},second={userId:'owner-two',nickname:'Owner'};
  const f=fixture({providerState:async()=>({provider:'qq',profile:first,apiConnected:true})});
@@ -40,65 +25,6 @@ test('a same-platform identity change refreshes once and repeated workspace broa
   assert.equal(f.root.querySelector('.music-pill-name').textContent,'Owner');assert.deepEqual(f.providers,['qq']);
  }finally{f.close();}
 });
-test('Spotify web login switches to its official workspace without an app ID or API connection',async()=>{
-  const session={provider:'spotify',windowOpen:false,sessionSaved:true,apiConnected:false,profile:null,webAuthenticated:true,webProfile:{userId:'owned-web-user',nickname:'Spotify Listener',avatarURL:'https://i.scdn.co/image/avatar'}};
-  const f=fixture({platformLogin:async()=>({provider:'spotify',windowOpen:true,sessionSaved:true,apiConnected:false}),selectProvider:async()=>({...session,webPlayer:true})});
-  try{
-    await f.account.activate();f.account.open();
-    f.root.querySelector('[data-music-platform="spotify"]').click();await settle();
-    f.root.querySelector('[data-music-action="spotify-web-player"]').click();await settle();
-    assert.equal(f.account.getState().officialPanel,true);
-    f.emit({platformSession:session});await settle();
-    assert.equal(f.account.getState().officialPanel,false);
-    assert.equal(f.root.querySelector('.music-card-name').textContent,'Spotify Listener');
-    assert.match(f.root.querySelector('.music-card-description').textContent,/已连接/);
-    assert.equal(f.root.querySelector('.music-official-methods').hidden,true);
-    assert.equal(f.root.querySelector('[data-music-platform="spotify"] .music-platform-availability').textContent,'正在使用');
-    assert.equal(f.root.querySelector('.music-pill-name').textContent,'Spotify Listener');
-    assert.equal(f.root.querySelector('.music-pill-avatar img').getAttribute('src'),session.webProfile.avatarURL);
-    assert.equal(f.account.getState().activeProvider,'spotify');assert.equal(f.account.getState().panelOpen,false);
-    assert.deepEqual(f.providers,['spotify']);
-    assert.equal(f.calls.filter(value=>value.action==='selectProvider').length,1);
-    assert.equal(f.root.querySelector('[data-music-action="spotify-authorize"]'),null);
-    assert.equal(f.root.querySelector('[data-music-action="spotify-client"]'),null);
-    assert.equal(f.calls.some(value=>value.action==='platformRequest'&&value.payload.provider==='spotify'),false);
-  }finally{f.close();}
-});
-
-test('a saved Spotify web profile restores the capsule and opens the same official player',async()=>{
- const session={provider:'spotify',windowOpen:false,sessionSaved:true,apiConnected:false,webAuthenticated:true,webPlayer:true,webProfile:{userId:'spotify-owner',nickname:'Listener',avatarURL:'https://i.scdn.co/image/saved-avatar'}};
- const f=fixture({providerState:async()=>session,platformStatus:async()=>session,selectProvider:async()=>session});
- try{
-  await f.account.activate();assert.equal(f.account.getState().activeProvider,'spotify');
-  assert.equal(f.root.querySelector('.music-pill-name').textContent,'Listener');
-  assert.equal(f.root.querySelector('.music-card-name').textContent,'Listener');
-  f.account.open();await settle();f.root.querySelector('[data-music-action="spotify-web-player"]').click();await settle();
-  assert.equal(f.account.getState().panelOpen,false);
-  assert(f.calls.some(value=>value.action==='selectProvider'&&value.payload.provider==='spotify'));
-  assert.equal(f.calls.some(value=>value.action==='platformLogin'||value.action==='platformRequest'),false);
- }finally{f.close();}
-});
-
-test('Spotify web profile broadcasts enrich the identity without repeatedly refreshing its workspace',async()=>{
- const profile={userId:'spotify-owner',nickname:'Spotify 用户',avatarURL:''};
- const session={provider:'spotify',windowOpen:false,sessionSaved:true,apiConnected:false,profile:null,webAuthenticated:true,webPlayer:true,webProfile:profile};
- const f=fixture({providerState:async()=>session});
- try{
-  await f.account.activate();assert.deepEqual(f.providers,[]);
-  f.emit({platformSession:session});f.emit({workspaceProvider:{...session,webProfile:{...profile}}});
-  const enriched={...profile,nickname:'Real Listener',avatarURL:'https://i.scdn.co/image/real-avatar'};
-  f.emit({platformSession:{...session,webProfile:enriched}});
-  f.emit({workspaceProvider:{...session,profile:{...enriched}}});
-  f.emit({platformSession:{...session,webProfile:{...enriched}}});
-  assert.deepEqual(f.providers,[]);assert.equal(f.calls.some(value=>value.action==='selectProvider'),false);
-  assert.equal(f.root.querySelector('.music-pill-name').textContent,'Real Listener');
-  assert.equal(f.root.querySelector('.music-card-name').textContent,'Real Listener');
-  for(const selector of ['.music-pill-avatar img','.music-card-avatar img'])assert.equal(f.root.querySelector(selector).getAttribute('src'),enriched.avatarURL);
-  f.emit({platformSession:{...session,webProfile:{...enriched,userId:'another-owner',nickname:'Other Listener'}}});
-  assert.deepEqual(f.providers,['spotify']);
- }finally{f.close();}
-});
-
 test('an expired active provider clears its displayed identity and restores the QR entry',async()=>{
  const f=fixture({providerState:async()=>({provider:'qishui',profile:{userId:'owner',nickname:'Owner'},apiConnected:true})});
  try{

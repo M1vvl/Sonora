@@ -5,17 +5,6 @@ const request=(id,signal)=>new Request('pulse-music-image://image?url='+encodeUR
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 const response=()=>new Response(new Uint8Array([1,2,3]),{headers:{'Content-Type':'image/jpeg'}});
 
-test('Spotify artwork uses its 640px source, accepts actual recommendation CDN and bounds missing variant fallback',async t=>{
- const hash='6a7e6ceda5e779fbb6ec1ba8',small='https://i.scdn.co/image/ab67616d00004851'+hash,large='https://i.scdn.co/image/ab67616d0000b273'+hash,urls=[];
- const images=createMusicImages({fetchImpl:async url=>{urls.push(url);return response();}});t.after(()=>images.dispose());
- const req=url=>new Request('pulse-music-image://image?url='+encodeURIComponent(url));
- assert.equal((await images.handle(req(small))).status,200);assert.equal(urls[0],large);
- assert.equal((await images.handle(req('https://pickasso.spotifycdn.com/image/official.jpg'))).status,200);
- assert.equal((await images.handle(req('https://pickasso.spotifycdn.com.attacker.invalid/image.jpg'))).status,400);
- const fallback=[];const missing=createMusicImages({fetchImpl:async url=>{fallback.push(url);return url===large?new Response(null,{status:404}):response();}});t.after(()=>missing.dispose());
- assert.equal((await missing.handle(req(small))).status,200);assert.deepEqual(fallback,[large,small]);
-});
-
 test('covers request a bounded thumbnail and twenty-four loaded covers stay warm',async t=>{
   const urls=[],images=createMusicImages({fetchImpl:async url=>{urls.push(url);return response();}});t.after(()=>images.dispose());
   for(let id=0;id<24;id++)await images.handle(request(id));

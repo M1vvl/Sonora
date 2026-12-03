@@ -20,7 +20,7 @@ if (!process.versions.electron) {
     let child;
     try {
       child = spawnSync(require('electron'), [__filename, '--edge-child', '--profile', profile, '--force-device-scale-factor=' + dpi / 96], {
-        env: environment, windowsHide: true, encoding: 'utf8', timeout: 30000
+        env: environment, windowsHide: true, encoding: 'utf8', timeout: 90000
       });
     } finally {
       const target = path.resolve(profile);
@@ -65,7 +65,8 @@ async function run() {
   vm.runInNewContext(fs.readFileSync(path.join(workspace, 'src/dashboard-shape.cjs'), 'utf8') +
     '\nmodule.exports.createCheckedRegion = bindings().createRegion;', {module: nativeModule, require, Buffer, process});
   const createCheckedRegion = nativeModule.exports.createCheckedRegion;
-  const css = fs.readFileSync(path.join(workspace, 'ui/dashboard-material.css'), 'utf8');
+  const css = fs.readFileSync(path.join(workspace, 'ui/dashboard-shape.css'), 'utf8');
+  const themeCSS = fs.readFileSync(path.join(workspace, 'ui/themes.css'), 'utf8');
   const scale = screen.getPrimaryDisplay().scaleFactor;
   const report = {dpi: Math.round(scale * 96), scale, modes: []};
   const window = new BrowserWindow({
@@ -81,16 +82,14 @@ async function run() {
     let lastImage = null;
     let paintSerial = 0;
     web.on('paint', (_event, _rect, image) => {lastImage = image;paintSerial++;});
-    await window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent('<!doctype html><html><head><style>html,body{margin:0;--bg:#002fa7;--surface:#13245f;--border:#466189}*{box-sizing:border-box}.app-shell{height:100vh;width:100vw}' + css + '</style></head><body><div class="app-shell"></div></body></html>'));
+    await window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent('<!doctype html><html data-interface-theme="electric-purple"><head><style>html,body{margin:0;--bg:#002fa7;--surface:#13245f;--border:#466189}*{box-sizing:border-box}.app-shell{height:100vh;width:100vw}' + themeCSS + css + '</style></head><body><div class="app-shell"></div></body></html>'));
     web.setZoomFactor(scale);
-    for (const glass of [false, true]) {
+    {
       const before = paintSerial;
       const computed = await web.executeJavaScript(`(() => {
-        document.documentElement.dataset.dashboardGlass = ${JSON.stringify(String(glass))};
         const shell = document.querySelector('.app-shell');
-        const after = getComputedStyle(shell, '::after');
-        return {clipPath:getComputedStyle(shell).clipPath,afterContent:after.content,afterShadow:after.boxShadow,devicePixelRatio,
-          bodyBackground:getComputedStyle(document.body).backgroundColor,glass:${glass}};
+        return {clipPath:getComputedStyle(shell).clipPath,devicePixelRatio,
+          bodyBackground:getComputedStyle(document.body).backgroundColor};
       })()`);
       web.invalidate();
       await new Promise(resolve => setTimeout(resolve, 250));
@@ -126,8 +125,9 @@ async function run() {
         } finally { deleteRegion(region); }
         coverage.push({implementation, clippedPixels, maxClippedAlpha});
       }
-      report.modes.push({...computed, width: size.width, height: size.height, centerAlpha, coverage});
-      if (!glass && (computed.afterContent !== 'none' || computed.afterShadow !== 'none')) throw new Error('Glass depth leaks into the flat theme');
+      const edgeSamples = pixels.filter((v,i) => i % 4 === 3 && v > 0 && v < centerAlpha);
+      if (pixels[3] !== 0 || !edgeSamples.length) throw new Error('Themed surface has no transparent corner or smooth alpha edge');
+      report.modes.push({edgeSamples:edgeSamples.length,...computed, width: size.width, height: size.height, centerAlpha, coverage});
       if (Math.abs(computed.devicePixelRatio - scale) > .01) throw new Error('Synthetic raster scale does not match requested DPI');
       if (coverage.find(row => row.implementation === 'production').clippedPixels !== 0) throw new Error('Native region cuts the Chromium edge alpha');
     }

@@ -14,7 +14,7 @@ function createState(dataDir,{sources=defaults}={}){
   // Add only newly introduced defaults on upgrade. Previously removed sources,
   // custom URLs and enabled choices stay under the user's control.
   if(input&&sources===defaults){const revision=Number(input.defaultsRevision)||1;for(const source of defaults)if((source.introducedIn||1)>revision&&!savedSources.some(saved=>saved.id===source.id)&&savedSources.length<24)savedSources.push(source);}
-  const data={version:1,defaultsRevision:sources===defaults?2:Number(input?.defaultsRevision)||1,sources:savedSources.slice(0,24).flatMap(value=>{try{return [normalizeSource(value)];}catch{return [];}}),settings:{adFilter:input?.settings?.adFilter!==false},history:Array.isArray(input?.history)?input.history.slice(0,100):[],historyRevision:Number.isSafeInteger(input?.historyRevision)?Math.max(0,input.historyRevision):0};
+  const data={version:1,defaultsRevision:sources===defaults?2:Number(input?.defaultsRevision)||1,sources:savedSources.slice(0,24).flatMap(value=>{try{return [normalizeSource(value)];}catch{return [];}}),settings:{adFilter:input?.settings?.adFilter!==false},history:Array.isArray(input?.history)?input.history:[],historyRevision:Number.isSafeInteger(input?.historyRevision)?Math.max(0,input.historyRevision):0};
   let tail=Promise.resolve();
   async function write(next){await fs.promises.mkdir(dataDir,{recursive:true});const temporary=file+'.tmp';await fs.promises.writeFile(temporary,JSON.stringify(next),'utf8');await fs.promises.rename(temporary,file);}
   function transaction(update,afterSave){const result=tail.catch(()=>{}).then(async()=>{const next=structuredClone(data);update(next);await write(next);Object.assign(data,next);return afterSave?.();});tail=result;return result;}

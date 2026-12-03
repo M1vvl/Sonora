@@ -11,14 +11,19 @@ async function run(){
   fs.mkdirSync(path.dirname(reportPath),{recursive:true});
   app.disableHardwareAcceleration();app.setPath('userData',fs.mkdtempSync(path.join(path.dirname(reportPath),'code-profile-')));
   await app.whenReady();
-  const report={version:JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version,scope:'music-island-and-settings-code-only',interaction:{},files:[],skipped:['music and island visual acceptance','monitor','anime','movies','video player'],errors:[]};
+  const report={version:JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8')).version,scope:'music-and-settings-code-only',interaction:{},files:[],skipped:['music visual acceptance','monitor','anime','movies','video player'],errors:[]};
   function check(key,value){report.interaction[key]=!!value;if(!value)throw new Error(key);}
   try{
     const relativeFiles=[];
     function collect(relative){if(relative.replaceAll('\\','/')==='assets/music/source-presets/assets/skull-decimation-points.bin')return;const file=path.join(workspace,relative);if(fs.statSync(file).isDirectory())for(const name of fs.readdirSync(file))collect(path.join(relative,name));else relativeFiles.push(relative);}
     for(const relative of ['ui/music','src/music','src/music-visual','assets/music/source-presets','assets/music/provider-sdk/qishui'])collect(relative);
-    for(const relative of ['src/music-bridge.cjs','src/preload.cjs','src/music-images.cjs','src/music-stream.cjs','ui/themes.js','ui/themes.css','ui/dashboard.html','ui/dashboard.js','ui/dashboard-material.js','ui/dashboard-material.css','ui/dashboard-grain.svg','src/dashboard-shape.cjs','src/dashboard-fullscreen.cjs','src/dashboard-readiness.cjs','src/surface-recovery.cjs','src/dashboard-lifecycle.cjs','src/dashboard-material.cjs','ui/glass-select.css','ui/cover-palette.js','src/main.cjs','src/settings.cjs','src/island-autohide.cjs','src/media/index.cjs','src/media-selection.cjs','src/media-lyrics.cjs','src/glass-appearance.cjs','src/refraction.cjs','src/refraction-map.cjs','ui/island.js','ui/island.html','ui/island.css','ui/island-music.js','ui/island-music.css','ui/island-drag.css','ui/media-cover.js','ui/liquid-edge.js'])relativeFiles.push(relative);
-    relativeFiles.push('assets/icon.png','assets/icon.ico','src/liquid-glass.cjs','ui/veyra-glass.js','ui/veyra-glass.css');
+    for(const relative of [
+      'src/music-bridge.cjs','src/preload.cjs','src/music-images.cjs','src/music-stream.cjs',
+      'ui/themes.js','ui/themes.css','ui/dashboard.html','ui/dashboard.js','ui/dashboard-shape.css',
+      'src/dashboard-shape.cjs','src/dashboard-fullscreen.cjs','src/dashboard-readiness.cjs',
+      'src/surface-recovery.cjs','src/dashboard-lifecycle.cjs','ui/glass-select.css','ui/cover-palette.js',
+      'src/main.cjs','src/settings.cjs','assets/icon.png','assets/icon.ico'
+    ]) relativeFiles.push(relative);
     for(const relative of relativeFiles){
       const source=fs.readFileSync(path.join(workspace,relative)),packed=fs.readFileSync(path.join(root,relative));
       check('matching_'+relative.replaceAll('\\','/'),hash(source)===hash(packed));
@@ -39,10 +44,9 @@ async function run(){
     check('sonaraArtworkHasWindowsSizes',brandPNG.readUInt32BE(16)>=256&&brandPNG.readUInt32BE(20)>=256&&[16,32,48,256].every(size=>iconSizes.includes(size)));
     check('musicFilesAndSourceSyntax',report.files.length>50);
     const model=require(path.join(root,'ui/music/visual-settings.js'));
-    check('retainedSourcePresetControls',model.PRESETS.length===2&&model.PRESETS.includes('cover')&&model.PRESETS.includes('topography')&&!Object.hasOwn(model.FIELDS,'interface'));
+    check('retainedSourcePresetControls',model.PRESETS.length===2&&model.PRESETS.includes('cover')&&model.PRESETS.includes('latent')&&!Object.hasOwn(model.FIELDS,'interface'));
     const sourceManifest=JSON.parse(fs.readFileSync(path.join(root,'assets/music/source-presets/source-manifest.json'),'utf8'));
-    check('unchangedOriginalSonicModules',sourceManifest.sonicPorts.length===2&&sourceManifest.sonicPorts.every(row=>
-      row.adaptation==='unchanged'&&hash(fs.readFileSync(path.join(root,'assets/music/source-presets',row.path)))===row.sha256));
+    check('retiredTerrainRemoved',!fs.existsSync(path.join(root,'assets/music/source-presets/sonic-host.js')));
     check('pureThemeOptionRemoved',!Object.hasOwn(model.normalize(),'stageStyle')&&!fs.readFileSync(path.join(root,'ui/music/immersive.js'),'utf8').includes('纯主题'));
     check('lyricFontDefault',model.normalize().fontSize===20);
     check('transportGlassDefault',model.normalize().transportGlass===.2);

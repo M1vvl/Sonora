@@ -37,7 +37,7 @@ async function child(){
   const modeTitles={daily:'每日推荐',radar:'私人雷达',fm:'私人漫游',heart:'心动模式',similar:'相似歌曲'};
   const modeSongs=Object.fromEntries(Object.keys(modeTitles).map((name,index)=>[name,name==='daily'?songs:Array.from({length:2},(_,at)=>({...songs[at],id:String(100+index*10+at),title:modeTitles[name]+'真实首曲'+at,coverURL:'pulse-music-image://mode/'+name+'/'+at}))]));
   const libraryCalls=[],discoveryCalls=[];let heldDiscoveryMode=null,pendingDiscoveries=[];
-  const settings={interfaceTheme:'electric-purple',islandEnabled:false,islandEdge:'off',musicReactive:false,musicCover:false,pollIntervalMs:1500};
+  const settings={interfaceTheme:'electric-purple',pollIntervalMs:1500};
   const respond={
     'pulse:settings':()=>settings,
     'pulse:move-dashboard':()=>({ok:true}),'pulse:window-action':()=>({ok:true}),
@@ -97,7 +97,7 @@ async function child(){
     check('activationOnlyBootstraps',beginCount===0&&checkCount===0);
     check('musicSelected',await js(`state.view==='music'&&!document.getElementById('music-view').hidden&&document.getElementById('nav-music').classList.contains('active')`));
     await until(()=>js(`document.querySelectorAll('.music-song-list [data-music-song]').length===6`));
-    check('sixPlatformsAndNoArrows',await js(`JSON.stringify([...document.querySelectorAll('[data-music-platform]')].map(button=>button.dataset.musicPlatform))===JSON.stringify(['netease','apple','qq','kugou','qishui','spotify'])&&!document.querySelector('.music-search').textContent.includes('↗')&&!document.querySelector('[data-music-action="qr"]').textContent.includes('↗')`));
+    check('fourPlatformsAndNoArrows',await js(`JSON.stringify([...document.querySelectorAll('[data-music-platform]')].map(button=>button.dataset.musicPlatform))===JSON.stringify(['netease','qq','kugou','qishui'])&&!document.querySelector('.music-search').textContent.includes('↗')&&!document.querySelector('[data-music-action="qr"]').textContent.includes('↗')`));
     check('homeHasNoRecentSection',await js(`document.querySelectorAll('#music-view .music-section').length===2&&document.querySelectorAll('#music-view audio').length===1&&document.querySelectorAll('#music-view .music-playlist').length===18&&document.querySelectorAll('[data-music-discovery]').length===5&&!document.querySelector('.music-recent-section')`));
     await js(`document.querySelectorAll('#music-view img').forEach(image=>{image.loading='eager'})`);await until(()=>js(`[...document.querySelectorAll('.music-playlist-cover img[src]')].every(image=>image.complete&&image.naturalWidth>0)`));
     check('listeningTodayStats',await js(`document.querySelector('[data-listening="minutes"]').textContent==='33'&&document.querySelector('[data-listening="songs"]').textContent==='11'&&document.querySelector('[data-listening="streak"]').textContent==='3'`));

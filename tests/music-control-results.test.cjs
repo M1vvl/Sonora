@@ -22,3 +22,22 @@ test('a stream completing after player disposal returns cancellation instead of 
   let finish;const f=fixture(async action=>action==='play'?new Promise(resolve=>finish=resolve):{});
   try{const pending=f.player.play({id:'1',title:'One'});f.player.dispose();finish({audioURL:'pulse-music-audio://stream/1'});const result=await pending;assert.equal(result.ok,false);assert.equal(result.cancelled,true);}finally{f.close();}
 });
+
+test('playlist play obtains one fresh source on media load failure and keeps the selected song',async()=>{
+  const calls=[];
+  const f=fixture(async(action,payload)=>{
+    if(action!=='play')return {};
+    calls.push(payload);
+    return {audioURL:'pulse-music-audio://track/'+calls.length,quality:'standard'};
+  });
+  try{
+    const audio=f.player.getAudio(),start=audio.play.bind(audio);
+    audio.play=()=>calls.length===1?Promise.reject(new f.view.DOMException('Source failed','NotSupportedError')):start();
+    const queue=[{id:'1'},{id:'2'}];
+    assert.equal((await f.player.play(queue[1],{queue})).ok,true);
+    assert.deepEqual(calls.map(p=>p.id),['2','2']);
+    assert.equal(calls[1].quality,'standard');
+    assert.equal(f.player.getQueue().songs.length,2);
+    assert.equal(audio.paused,false);
+  }finally{f.close();}
+});

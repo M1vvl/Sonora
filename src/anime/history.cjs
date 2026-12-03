@@ -25,7 +25,7 @@ function createHistory(state,{ruleById,normalizeUrl,findSubject,onChange,normali
       roadIndex:Math.max(0,Math.floor(Number(payload.roadIndex)||0)),episodeIndex:Math.max(0,Math.floor(Number(payload.episodeIndex)||0)),updatedAt:Date.now()};
     // A history update is a transaction over one serial queue. A later caller
     // cannot publish an older captured list after a newer write completes.
-    return state.updateHistory(current=>[item,...current.filter(entry=>entry.id!==id)].slice(0,100),publish);
+    return state.updateHistory(current=>[item,...current.filter(entry=>entry.id!==id)],publish);
   }
   return {snapshot,save,clear:()=>state.updateHistory(()=>[],publish)};
 }

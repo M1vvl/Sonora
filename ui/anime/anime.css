@@ -246,3 +246,4 @@
 .anime-catalog-end{display:flex;justify-content:center;padding:24px 0}
 .anime-grid-card{content-visibility:auto;contain-intrinsic-size:auto 340px}
 .anime-play-dot svg,.anime-watch-icon svg,.anime-grid-play svg{margin:0;transform:none;stroke:none}
+.anime-full-history{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;align-content:start}

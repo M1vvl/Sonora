@@ -7,7 +7,7 @@ const {authError} = require('./netease.cjs');
 const {validQuality,normalizeQuality}=require('./quality.cjs');
 const {providerKey}=require('./provider-song.cjs');
 const MAX_BYTES = 512 * 1024;
-const workspaceProvider = value => ['netease','qq','kugou','qishui','spotify'].includes(value);
+const workspaceProvider = value => ['netease','qq','kugou','qishui'].includes(value);
 const dayKey=timestamp=>new Date(timestamp+8*3600000).toISOString().slice(0,10);
 function createMusicState(dataDir) {
   const file = dataDir ? path.join(dataDir, 'music-state.json') : null;

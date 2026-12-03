@@ -1,0 +1,3 @@
+import React,{forwardRef} from 'react';
+import {resolveThemeFontStack,resolveThemeFontWeight} from '../../utils/fontStacks';
+export default forwardRef(({theme,children,className=''},ref)=><div ref={ref} className={'w-full h-full flex flex-col items-center justify-center overflow-hidden relative '+className} style={{fontFamily:resolveThemeFontStack(theme),fontWeight:resolveThemeFontWeight(theme,400)}}>{children}</div>);

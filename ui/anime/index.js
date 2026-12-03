@@ -37,7 +37,7 @@
   function create({ root, api, subscribeHistory, kind = 'anime', scrollRoot = root?.closest?.('.content-scroll'), imageURL = value => /^https?:/i.test(value) ? `pulse-anime-image://image?url=${encodeURIComponent(value)}` : value } = {}) {
     if (!root || typeof root.querySelector !== 'function' || typeof api !== 'function') throw new TypeError('Anime UI requires a root element and an API function');
     const document = root.ownerDocument, movies=kind==='movies', noun=movies?'影视':'番剧', inputId=movies?'movies-query':'anime-query', defaults=movies?MOVIE_CATEGORIES:DEFAULT_CATEGORIES;
-    const state = { active: false, disposed: false, loaded: false, mode: 'home', category: '主页', query: '', categories: defaults, rules: [], settings: { adFilter:true }, network: { bangumi: 'mirror', rules: 'ghProxy', images: 'ech' }, networkOptions: {}, history: [], historyRevision: -1, home: null, catalog: [], total: null, offset: 0, nextOffset: 0, hasMore: false, pageLoading: false, pageError: '', duplicatePages: 0, selected: null, sources: null, lines: [], selectedSource: null, settingsTab: 'rules', settingsQuery: '', repository: null, busy: new Set(), message: '', notice: '', sequence: 0, bootstrap: null };
+    const state = { active: false, disposed: false, loaded: false, mode: 'home', category: '主页', query: '', tvRegion:'',historyLimit:48,categories: defaults, rules: [], settings: { adFilter:true }, network: { bangumi: 'mirror', rules: 'ghProxy', images: 'ech' }, networkOptions: {}, history: [], historyRevision: -1, home: null, catalog: [], total: null, offset: 0, nextOffset: 0, hasMore: false, pageLoading: false, pageError: '', duplicatePages: 0, selected: null, sources: null, lines: [], selectedSource: null, settingsTab: 'rules', settingsQuery: '', repository: null, busy: new Set(), message: '', notice: '', sequence: 0, bootstrap: null };
     const qualityResults=new Map(),qualityPending=new Set();
     const itemStore = new Map();
     const listeners = [];
@@ -145,18 +145,18 @@
     }
     function smallCard(raw, index) {
       const item = remember(raw);
-      return `<button class="anime-hot-card" data-item="${esc(item.id)}">${poster(item,'','eager','auto')}<span class="anime-small-copy"><span class="anime-item-kicker">${index < 3 ? '热门推荐' : noun}</span><strong>${esc(item.title)}</strong><span class="anime-small-meta">${metrics(item)}</span></span><span class="anime-play-dot">${icon('play')}</span></button>`;
+      return `<button class="anime-hot-card" data-item="${esc(item.id)}">${poster(item,'','eager','auto')}<span class="anime-small-copy"><strong>${esc(item.title)}</strong><span class="anime-small-meta">${metrics(item)}</span></span><span class="anime-play-dot">${icon('play')}</span></button>`;
     }
     function featureCard(raw, hero = false) {
       const item = remember(raw);
-      return `<button class="anime-feature-card${hero ? ' anime-hero' : ''}" data-item="${esc(item.id)}">${poster(hero&&!movies?{...item,cover:item.coverLarge||item.cover}:item, '', hero ? 'eager' : 'lazy')}<span class="anime-card-shade"></span>${hero ? `<span class="anime-feature-label">${icon('star')}高分热门</span>` : ''}<span class="anime-feature-copy"><span class="anime-tags">${item.tags.slice(0, hero ? 3 : 1).map(tag => `<span>${esc(tag)}</span>`).join('')}</span><strong>${esc(item.title)}</strong>${item.originalTitle && hero ? `<span class="anime-original-title">${esc(item.originalTitle)}</span>` : ''}<span class="anime-feature-summary">${esc(item.summary || `查看${noun}详情与可用播放源`)}</span><span class="anime-feature-bottom"><span class="anime-card-metrics">${metrics(item)}</span><span class="anime-watch${hero ? '' : ' anime-watch-icon'}">${icon('play')}${hero ? '<span>开始观看</span>' : ''}</span></span></span></button>`;
+      return `<button class="anime-feature-card${hero ? ' anime-hero' : ''}" data-item="${esc(item.id)}">${poster(hero&&!movies?{...item,cover:item.coverLarge||item.cover}:item, '', hero ? 'eager' : 'lazy')}<span class="anime-card-shade"></span>${hero ? `<span class="anime-feature-label">${icon('star')}高分热门</span>` : ''}<span class="anime-feature-copy"><span class="anime-tags">${item.tags.slice(0, hero ? 3 : 1).map(tag => `<span>${esc(tag)}</span>`).join('')}</span><strong>${esc(item.title)}</strong>${item.originalTitle && hero ? `<span class="anime-original-title">${esc(item.originalTitle)}</span>` : ''}${item.summary&&hero?`<span class="anime-feature-summary">${esc(item.summary)}</span>`:''}<span class="anime-feature-bottom"><span class="anime-card-metrics">${metrics(item)}</span><span class="anime-watch${hero ? '' : ' anime-watch-icon'}">${icon('play')}${hero ? '<span>开始观看</span>' : ''}</span></span></span></button>`;
     }
-    function historyCards() {
-      return state.history.slice(0, 5).map(record => { const item = remember(record.subject || record.item || record); if (!item) return ''; const episode = record.episodeName || record.episodeTitle || record.episode?.title || ''; const progress = Number(record.duration) > 0 ? Number(record.position) / Number(record.duration) : Number(record.progress); return `<button class="anime-history-card" data-history="${esc(item.id)}">${poster(item)}<span><strong>${esc(item.title)}</strong><small>${esc(episode || '继续观看')}</small>${progress > 0 ? `<span class="anime-history-progress"><i style="width:${Math.max(0, Math.min(100, progress * 100))}%"></i></span>` : ''}</span><i class="anime-play-dot">${icon('play')}</i></button>`; }).join('');
+    function historyCards(limit=5) {
+      return state.history.slice(0, limit).map(record => { const item = remember(record.subject || record.item || record); if (!item) return ''; const episode = record.episodeName || record.episodeTitle || record.episode?.title || ''; const progress = Number(record.duration) > 0 ? Number(record.position) / Number(record.duration) : Number(record.progress); return `<button class="anime-history-card" data-history="${esc(item.id)}">${poster(item)}<span><strong>${esc(item.title)}</strong><small>${esc(episode || '继续观看')}</small>${progress > 0 ? `<span class="anime-history-progress"><i style="width:${Math.max(0, Math.min(100, progress * 100))}%"></i></span>` : ''}</span><i class="anime-play-dot">${icon('play')}</i></button>`; }).join('');
     }
     function renderHistory() {
       const panel = $('.anime-history-panel'); if (!panel || state.mode !== 'home') return;
-      panel.querySelector('.anime-section-heading').innerHTML = `<h2>继续观看</h2>${state.history.length ? '<button class="anime-quiet-button" data-action="history-clear" title="清空观看历史">清空</button>' : ''}`;
+      panel.querySelector('.anime-section-heading').innerHTML = `<h2>继续观看</h2>${state.history.length ? '<button class="anime-quiet-button" data-action="history-all">查看全部</button>' : ''}`;
       panel.querySelector('.anime-history-list').innerHTML = historyCards();
       covers?.refresh();
     }
@@ -164,9 +164,9 @@
       if (!Array.isArray(value?.history)) return false;
       const revision = Number.isSafeInteger(value.revision) && value.revision >= 0 ? value.revision : null;
       if (revision === null ? state.historyRevision >= 0 : revision < state.historyRevision) return false;
-      state.history = value.history.slice(0, 100);
+      state.history = value.history.slice();
       if (revision !== null) state.historyRevision = revision;
-      if (state.active && state.mode === 'home') renderHistory();
+      if(state.active&&state.mode==='history')renderFullHistory();else if (state.active && state.mode === 'home') renderHistory();
       return true;
     }
     async function refreshHistory() {
@@ -206,7 +206,7 @@
     function renderHome() {
       const hot = normalizeItems(state.home?.hot), featured = normalizeItems(state.home?.featured).slice(0, 5);
       const top=movies?'<div class="movie-carousel-mount"></div>':featured.length?'<span class="anime-hero-mount" style="display:contents"></span>':'';
-      $('.anime-content').innerHTML = `<div class="anime-home-layout"><aside class="anime-left-column"><section class="anime-side-panel anime-hot-panel"><div class="anime-section-heading"><h2>热门${noun}</h2><button class="anime-quiet-button" data-category="热门">查看全部 ${icon('arrow')}</button></div><div class="anime-hot-list">${hot.length ? hot.slice(0, 3).map(smallCard).join('') : empty(`暂未获取到${noun}`)}</div></section><section class="anime-side-panel anime-history-panel"><div class="anime-section-heading"><h2>继续观看</h2>${state.history.length ? `<button class="anime-quiet-button" data-action="history-clear" title="清空观看历史">清空</button>` : ''}</div><div class="anime-history-list">${historyCards()}</div></section></aside><section class="anime-featured" aria-label="高分热门${noun}">${featured.length||movies ? `${top}<div class="anime-featured-row">${featured.slice(1).map(item => featureCard(item)).join('')}</div>` : empty(`${noun}加载未完成`, state.notice || '检查网络设置后可重新加载。', true)}</section></div>${state.notice ? `<p class="anime-page-note">${esc(state.notice)}</p>` : ''}`;
+      $('.anime-content').innerHTML = `<div class="anime-home-layout"><aside class="anime-left-column"><section class="anime-side-panel anime-hot-panel"><div class="anime-section-heading"><h2>热门${noun}</h2><button class="anime-quiet-button" data-category="热门">查看全部 ${icon('arrow')}</button></div><div class="anime-hot-list">${hot.length ? hot.slice(0, 3).map(smallCard).join('') : empty(`暂未获取到${noun}`)}</div></section><section class="anime-side-panel anime-history-panel"><div class="anime-section-heading"><h2>继续观看</h2>${state.history.length ? `<button class="anime-quiet-button" data-action="history-all">查看全部</button>` : ''}</div><div class="anime-history-list">${historyCards()}</div></section></aside><section class="anime-featured" aria-label="高分热门${noun}">${featured.length||movies ? `${top}<div class="anime-featured-row">${featured.slice(1).map(item => featureCard(item)).join('')}</div>` : empty(`${noun}加载未完成`, state.notice || '检查网络设置后可重新加载。', true)}</section></div>${state.notice ? `<p class="anime-page-note">${esc(state.notice)}</p>` : ''}`;
       if(!movies&&featured.length&&featuredRotationModule){
         if(!featuredRoot){
           featuredRoot=document.createElement('section');featuredRoot.className='anime-featured-rotator';featuredRoot.setAttribute('role','region');featuredRoot.setAttribute('aria-roledescription','轮播');featuredRoot.setAttribute('aria-label','高分热门番剧');featuredRoot.setAttribute('data-no-window-drag','');
@@ -234,19 +234,39 @@
         $('.movie-carousel-mount').append(movieCarouselRoot);if(state.active)movieCarousel.activate();
       }
     }
-    function movieMetalCard(raw,index){const item=remember(raw);return `<button type="button" class="movie-metal-card" data-movie-card="${esc(item.id)}" aria-label="查看${esc(item.title)}，评分${item.score?.toFixed(1)||''}">${poster(item,'',index<4?'eager':'lazy',index<2?'high':'auto')}<span class="anime-card-shade"></span><span class="anime-feature-copy"><strong>${esc(item.title)}</strong><span class="movie-metal-description">${esc(item.year||'高分电影')}</span><span class="anime-feature-bottom">${metrics(item)}<span class="anime-watch anime-watch-icon">${icon('play')}</span></span></span></button>`;}
+    function movieMetalCard(raw,index){const item=remember(raw);return `<button type="button" class="movie-metal-card" data-movie-card="${esc(item.id)}" aria-label="查看${esc(item.title)}，评分${item.score?.toFixed(1)||''}">${poster(item,'',index<4?'eager':'lazy',index<2?'high':'auto')}<span class="anime-card-shade"></span><span class="anime-feature-copy"><strong>${esc(item.title)}</strong>${item.year?`<span class="movie-metal-description">${esc(item.year)}</span>`:''}<span class="anime-feature-bottom">${metrics(item)}<span class="anime-watch anime-watch-icon">${icon('play')}</span></span></span></button>`;}
     function gridCard(raw) { const item = remember(raw); return `<button class="anime-grid-card" data-item="${esc(item.id)}">${poster(item)}<span class="anime-grid-copy"><strong>${esc(item.title)}</strong><span>${metrics(item)}${item.tags[0] ? `<small>${esc(item.tags[0])}</small>` : ''}</span></span><span class="anime-grid-play">${icon('play')}</span></button>`; }
     function catalogCount() { return state.total === null ? `已加载 ${state.catalog.length} 部${noun}` : `${state.total} 部${noun}`; }
+    function renderFullHistory(){
+      $('.anime-content').innerHTML=`<button class="anime-back" data-category="主页">${icon('back')}返回主页</button><div class="anime-results-heading"><h1>观看历史</h1>${state.history.length?'<button class="anime-quiet-button" data-action="history-clear">清空历史</button>':''}</div><div class="anime-full-history">${historyCards(state.historyLimit)||empty('暂无观看记录')}</div>${state.historyLimit<state.history.length?'<button class="anime-button" data-action="history-more">加载更多</button>':''}`;
+      covers?.refresh();
+    }
+    function regionRail(){
+      return '<nav class="movies-region-rail" aria-label="电视剧制作地区">'+['','国剧','美剧','英剧','韩剧','日剧','港剧','台剧'].map(key=>`<button type="button" data-tv-region="${key}" aria-pressed="${state.tvRegion===key}">${key||'全部'}</button>`).join('')+'</nav>';
+    }
+    function catalogHeading(showCount=true){
+      const tv=movies&&state.category==='电视剧'&&!state.query;
+      return `<div class="anime-results-heading${tv?' movies-tv-heading':''}"><div><span class="anime-eyebrow">${movies?'DISCOVER MOVIES':'DISCOVER ANIME'}</span><h1>${esc(state.query ? `“${state.query}”的搜索结果` : state.category)}</h1></div>${tv?regionRail():''}${showCount?`<span data-catalog-count>${catalogCount()}</span>`:''}</div>`;
+    }
+    function renderCatalogStatus(markup){
+      $('.anime-content').innerHTML=(movies&&state.category==='电视剧'&&!state.query?catalogHeading(false):'')+markup;
+      revealRegion();
+    }
+    function revealRegion(){
+      const rail=$('.movies-region-rail'),button=rail?.querySelector('[aria-pressed="true"]');
+      if(button && rail.scrollWidth>rail.clientWidth)rail.scrollLeft=button.offsetLeft-(rail.clientWidth-button.offsetWidth)/2;
+    }
     function renderCatalog() {
       stopPagination();
-      $('.anime-content').innerHTML = `<div class="anime-results-heading"><div><span class="anime-eyebrow">${movies?'DISCOVER MOVIES':'DISCOVER ANIME'}</span><h1>${esc(state.query ? `“${state.query}”的搜索结果` : state.category)}</h1></div><span data-catalog-count>${catalogCount()}</span></div>${state.catalog.length || state.hasMore ? `<div class="anime-catalog-grid">${state.catalog.map(gridCard).join('')}</div>${paginationMarkup()}` : empty(`没有找到匹配的${noun}`, '尝试其他名称或分类。')}`;
+      $('.anime-content').innerHTML = `${catalogHeading()}${state.catalog.length || state.hasMore ? `<div class="anime-catalog-grid">${state.catalog.map(gridCard).join('')}</div>${paginationMarkup()}` : empty(`没有找到匹配的${noun}`, '尝试其他名称或分类。')}`;
+      revealRegion();
       watchPagination();
     }
     function renderDetail() {
       const item = state.selected;
       if (!item) return;
       const sources = state.sources?.sources || [];
-      $('.anime-content').innerHTML = `<section class="anime-detail"><button class="anime-back" data-action="back">${icon('back')}返回${state.category === '主页' ? '主页' : '列表'}</button><div class="anime-detail-overview">${poster(item, 'anime-detail-poster', 'eager')}<div class="anime-detail-copy"><span class="anime-eyebrow">${movies?'MOVIE':'ANIME'} / ${item.rank ? `RANK ${item.rank}` : 'DETAIL'}</span><h1>${esc(item.title)}</h1>${item.originalTitle ? `<p class="anime-original-title">${esc(item.originalTitle)}</p>` : ''}<div class="anime-detail-metrics">${metrics(item)}${item.tags.map(tag => `<span class="anime-tag">${esc(tag)}</span>`).join('')}</div><p class="anime-synopsis">${esc(item.summary || '暂无简介')}</p><div class="anime-detail-actions"><button class="anime-primary" data-action="find-sources" data-busy="sources">${icon('play')}查找播放源</button></div></div></div><section class="anime-playback-section" data-no-window-drag><div class="anime-section-heading"><h2>可用播放源</h2><span>${state.sources ? `${sources.filter(source => source.items?.length).length} 个来源` : (movies?'按已启用片源并行搜索':'按已启用规则并行搜索')}</span></div>${state.busy.has('sources') ? `${loading(movies?'正在搜索已启用片源并验证播放线路…':'正在搜索已启用的番剧规则…')}<button class="anime-button anime-cancel-search" data-action="cancel-sources">取消搜索</button>${renderSources(sources)}` : state.sources ? `${movies&&sources.some(source=>source.items?.length)?'<button class="anime-button movie-quality-trigger" data-action="probe-quality" data-busy="quality">检测片源画质</button>':''}${renderSources(sources)}` : `<p class="anime-playback-hint">${movies?'选择“查找播放源”，比较此影片的可用来源与响应速度。':'选择“查找播放源”，使用 Kazumi 规则搜索此番剧。'}</p>`}<div class="anime-episode-area">${renderEpisodes()}</div></section></section>`;
+      $('.anime-content').innerHTML = `<section class="anime-detail"><button class="anime-back" data-action="back">${icon('back')}返回${state.category === '主页' ? '主页' : '列表'}</button><div class="anime-detail-overview">${poster(item, 'anime-detail-poster', 'eager')}<div class="anime-detail-copy"><span class="anime-eyebrow">${movies?'MOVIE':'ANIME'} / ${item.rank ? `RANK ${item.rank}` : 'DETAIL'}</span><h1>${esc(item.title)}</h1>${item.originalTitle ? `<p class="anime-original-title">${esc(item.originalTitle)}</p>` : ''}<div class="anime-detail-metrics">${metrics(item)}${item.tags.map(tag => `<span class="anime-tag">${esc(tag)}</span>`).join('')}</div>${item.summary?`<p class="anime-synopsis">${esc(item.summary)}</p>`:''}<div class="anime-detail-actions"><button class="anime-primary" data-action="find-sources" data-busy="sources">${icon('play')}查找播放源</button></div></div></div><section class="anime-playback-section" data-no-window-drag><div class="anime-section-heading"><h2>可用播放源</h2><span>${state.sources ? `${sources.filter(source => source.items?.length).length} 个来源` : (movies?'按已启用片源并行搜索':'按已启用规则并行搜索')}</span></div>${state.busy.has('sources') ? `${loading(movies?'正在搜索已启用片源并验证播放线路…':'正在搜索已启用的番剧规则…')}<button class="anime-button anime-cancel-search" data-action="cancel-sources">取消搜索</button>${renderSources(sources)}` : state.sources ? `${movies&&sources.some(source=>source.items?.length)?'<button class="anime-button movie-quality-trigger" data-action="probe-quality" data-busy="quality">检测片源画质</button>':''}${renderSources(sources)}` : `<p class="anime-playback-hint">${movies?'选择“查找播放源”，比较此影片的可用来源与响应速度。':'选择“查找播放源”，使用 Kazumi 规则搜索此番剧。'}</p>`}<div class="anime-episode-area">${renderEpisodes()}</div></section></section>`;
       refreshBusy();
       covers?.refresh();
     }
@@ -301,7 +321,7 @@
       const fields = [['bangumi', '番剧条目加速', '番剧信息与评论'], ['rules', '规则仓库加速', '规则下载与更新'], ['images', '图片加速', '封面与头像']];
       return `<div class="anime-network-panel"><span class="anime-eyebrow">NETWORK / ACCESS</span><h2>访问加速</h2>${fields.map(([key, title, description]) => `<label class="anime-network-row"><span><strong>${title}</strong><small>${description}</small></span><select data-network="${key}">${(state.networkOptions[key] || [{ value: state.network[key], label: state.network[key] }]).map(option => `<option value="${esc(option.value)}" ${option.value === state.network[key] ? 'selected' : ''}>${esc(option.label)}${option.description ? ` · ${esc(option.description)}` : ''}</option>`).join('')}</select></label>`).join('')}<p class="anime-network-note">默认沿用 Kazumi：番剧条目使用镜像，规则仓库使用 gh-proxy，图片使用 ECH。修改仅影响番剧模块。</p></div>`;
     }
-    function render() { if (state.disposed) return; if(state.mode!=='home'){movieCarousel?.deactivate();featuredRotation?.deactivate();clearFeaturedPreload();}renderCategories(); if (state.mode === 'settings') renderSettings(); else if (state.mode === 'detail') renderDetail(); else if (state.mode === 'catalog') renderCatalog(); else renderHome();covers?.refresh(); }
+    function render() { if (state.disposed) return; if(state.mode!=='home'){movieCarousel?.deactivate();featuredRotation?.deactivate();clearFeaturedPreload();}renderCategories(); if (state.mode === 'settings') renderSettings(); else if (state.mode === 'detail') renderDetail(); else if(state.mode==='history')renderFullHistory();else if (state.mode === 'catalog') renderCatalog(); else renderHome();covers?.refresh(); }
     async function loadBootstrap() {
       if (state.bootstrap) return state.bootstrap;
       state.bootstrap = request('bootstrap').then(value => { if (state.disposed) return; state.rules = Array.isArray(value?.rules) ? value.rules : []; state.network = { ...state.network, ...value?.network }; state.networkOptions = value?.networkOptions || {}; acceptHistory(value); state.settings={...state.settings,...value?.settings};state.categories = Array.isArray(value?.categories) && value.categories.length ? value.categories.map(String) : defaults; state.loaded = true; renderCategories(); }).catch(error => { state.bootstrap = null; throw error; });
@@ -329,12 +349,12 @@
         state.category = category; state.query = query; state.mode = 'catalog'; renderCategories();
         await cancelRequests(); if (state.disposed || sequence !== activeRequest) return;
         if (scrollRoot) scrollRoot.scrollTop = 0;
-        $('.anime-content').innerHTML = loading(query ? `正在搜索${noun}…` : `正在加载${category}${noun}…`);
+        renderCatalogStatus(loading(query ? `正在搜索${noun}…` : `正在加载${category}${noun}…`));
       }
       state.pageLoading = true; state.pageError = ''; if (more) refreshPagination();
       try {
         await loadBootstrap();
-        const result = await request('catalog', { category: query ? '热门' : category, query, offset });
+        const result = await request('catalog', { category: query ? '热门' : category, ...(movies&&category==='电视剧'&&!query?{region:state.tvRegion}:{}),query, offset });
         if (state.disposed || sequence !== activeRequest || state.mode !== 'catalog') return;
         const entries = normalizeItems(result?.items), seen = new Set(state.catalog.map(item => item.id));
         if(!more && !movies && category==='热门' && !query)hotFirstPage=JSON.stringify([result?.items,result?.total,result?.hasMore]);
@@ -359,7 +379,7 @@
         if (sequence === activeRequest && !state.disposed) {
           state.pageLoading = false; const detail = errorText(error);
           if (more) { state.pageError = detail; refreshPagination(); }
-          else { $('.anime-content').innerHTML = empty(`暂时无法加载${noun}`, detail, true); message(detail, true); }
+          else { renderCatalogStatus(empty(`暂时无法加载${noun}`, detail, true)); message(detail, true); }
         }
       } finally { if (sequence === activeRequest) {state.pageLoading = false;scheduleRanking();} }
     }
@@ -369,7 +389,7 @@
       const sequence = ++activeRequest; sourceJob=null;state.busy.delete('sources');movieCarousel?.deactivate();featuredRotation?.deactivate();clearFeaturedPreload();stopPagination(); message(''); state.pageLoading = false;
       await cancelRequests(); if (state.disposed || sequence !== activeRequest) return;
       state.selected = item; state.mode = 'detail'; state.sources = null; state.lines = []; state.selectedSource = null; render();
-      try { const result = await request('detail', { id: item.id }); if (state.disposed || sequence !== activeRequest) return; state.selected = remember(result?.item || result || item) || item; render(); if(movies&&state.active)findSources(); }
+      try { const result = await request('detail', { id: item.id }); if (state.disposed || sequence !== activeRequest) return; state.selected = remember({...item,...(result?.item || result || item)}) || item; render(); if(movies&&state.active)findSources(); }
       catch (error) { if (sequence === activeRequest && !state.disposed) message(errorText(error, `${noun}详情暂时无法读取，请稍后重试。`), true); }
     }
     async function findSources() {
@@ -381,7 +401,7 @@
       job.promise=(async()=>{
         async function worker(){while(next<rules.length&&current()){
           const rule=rules[next++];let result;
-          try{result=await request('searchSource',{ruleId:rule.id||rule.name,keyword});}
+          try{result=await request('searchSource',{ruleId:rule.id||rule.name,keyword,...(movies&&(state.selected?.filmOnly||state.selected?.tags?.[0]==='电影')?{filmOnly:true}:{})});}
           catch(error){if(!current())return;result={ruleId:rule.id||rule.name,name:rule.name,items:[],error:errorText(error)};}
           if(!current())return;state.sources.sources.push(result);state.sources.sources.sort((a,b)=>{if(movies){const delta=(Number.isFinite(a.latencyMs)?a.latencyMs:Infinity)-(Number.isFinite(b.latencyMs)?b.latencyMs:Infinity);if(!Number.isNaN(delta)&&delta)return delta;}return rules.findIndex(rule=>(rule.id||rule.name)===a.ruleId)-rules.findIndex(rule=>(rule.id||rule.name)===b.ruleId);});renderDetail();
         }}
@@ -433,6 +453,8 @@
       await task('rule-save', async () => { await request('ruleSave', { rule: value }); await loadRules(); closeDialog(); if (state.mode === 'settings') renderSettings(); message('规则已保存'); });
     }
     async function routeAction(action) {
+      if(action==='history-all'){++activeRequest;stopRanking();stopPagination();state.pageLoading=false;state.mode='history';state.historyLimit=48;render();await refreshHistory();return;}
+      if(action==='history-more'){state.historyLimit+=48;renderFullHistory();return;}
       if (action === 'settings') { const sequence = ++activeRequest;sourceJob=null;state.busy.delete('sources');movieCarousel?.deactivate(); stopPagination(); state.pageLoading=false; message(''); await cancelRequests(); await loadBootstrap(); if (state.disposed || sequence !== activeRequest) return; state.mode = 'settings'; render(); }
       else if (action === 'back') { const sequence=++activeRequest;sourceJob=null;state.busy.delete('sources');cancelRequests();closeDialog();message('');state.pageLoading=false;state.mode=state.category==='主页'&&!state.query?'home':'catalog';if(state.mode==='home'){try{await refreshHistory();}catch(error){if(sequence===activeRequest)message(errorText(error),true);}}if(!state.disposed&&sequence===activeRequest){render();scheduleRanking(0);} }
       else if (action === 'retry') { message(''); state.mode === 'catalog' ? await loadCatalog(state.category, state.query) : await loadHome(); }
@@ -453,6 +475,8 @@
     on(root, 'click', event => {
       const featuredIndex=event.target.closest('[data-featured-index]');if(featuredIndex){event.preventDefault();featuredRotation?.goTo(Number(featuredIndex.dataset.featuredIndex));return;}
       const featuredDirection=event.target.closest('[data-featured-direction]');if(featuredDirection){event.preventDefault();if(featuredDirection.dataset.featuredDirection==='previous')featuredRotation?.previous();else featuredRotation?.next();return;}
+      const region=event.target.closest('[data-tv-region]');
+      if(region){state.tvRegion=region.dataset.tvRegion;loadCatalog('电视剧');return;}
       const category = event.target.closest('[data-category]');
       if (category) { if (suppressTabClick) { suppressTabClick = false; event.preventDefault(); return; } const name = category.dataset.category; state.query = ''; $('.anime-search input').value = ''; name === '主页' ? loadHome() : loadCatalog(name); return; }
       const action = event.target.closest('[data-action]'); if (action) { routeAction(action.dataset.action).catch(error => message(errorText(error), true)); return; }

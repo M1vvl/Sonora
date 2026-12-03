@@ -40,6 +40,55 @@ function enhancedLine(value, lineTime) {
   return {text, timed:fragments.map(word=>({...word, offset:word.time-lineTime,
     c0:Math.max(0,word.c0-leading), c1:Math.min(text.length,word.c1-leading)}))};
 }
+
+function parseNative(value,format) {
+  const lines=[];
+  let wordBudget=12000;
+  for(const row of String(value||'').slice(0,256000).replace(/^\uFEFF/,'').split(/\r?\n/).slice(0,1600)){
+    const match=/^\s*\[(\d+),(\d+)\](.*)$/.exec(row);
+    if(!match)continue;
+    const start=Number(match[1]),duration=Number(match[2]);
+    if(start>86400000||duration>86400000)continue;
+    const content=match[3], suffix=format==='qrc';
+    const pattern=format==='krc'?/<(\d+),(\d+),\d+>/g:suffix?/\((\d+),(\d+)\)/g:/\((\d+),(\d+),\d+\)/g;
+    const tokens=[...content.matchAll(pattern)].slice(0,200);
+    // A relative variant of YRC exists. Pick one clock for the entire
+    // line, including words whose offsets exceed its absolute start.
+    const first=Number(tokens[0]?.[1]);
+    const relative=format==='krc'||format==='yrc'&&first<start-100&&
+      tokens.every(token=>Number(token[1])+Number(token[2])<=duration+1000);
+    let text=suffix?'':content.slice(0,tokens[0]?.index);
+    let cursor=0;
+    let previous=-1;
+    const words=[];
+    for (const [index,token] of tokens.entries()) {
+      if(wordBudget<=0||text.length>=500)break;
+      const after=token.index+token[0].length;
+      const part=(suffix?content.slice(cursor,token.index):content.slice(after,tokens[index+1]?.index))
+        .replace(/[\x00-\x1f\x7f]/g,' ').slice(0,500-text.length);
+      cursor=after;
+      if(!part)continue;
+      const time=Number(token[1])+(relative?start:0), length=Number(token[2]);
+      const c0=text.length;
+      text+=part;
+      if(time<previous||time>86400000||length>86400000)continue;
+      words.push({time:time/1000,duration:length/1000,c0,c1:text.length});
+      previous=time;wordBudget--;
+    }
+    if(suffix)text+=content.slice(cursor, cursor+Math.max(0,500-text.length));
+    const leading=text.length-text.trimStart().length;
+    text=text.trim().slice(0,500);
+    if(!isLyricText(text))continue;
+    const bounded=words.map(word=>{
+      const c0=Math.max(0,word.c0-leading), c1=Math.min(text.length,word.c1-leading);
+      return {...word,c0,c1,text:text.slice(c0,c1)};
+    }).filter(word=>word.c1>word.c0);
+    lines.push({time:start/1000,duration:duration/1000,text,...(bounded.length?{words:bounded}:{})});
+    if(lines.length>=1200)break;
+  }
+  return lines.sort((a,b)=>a.time-b.time);
+}
+
 function parseLyrics(body={}){
   const raw=String(body.lrc?.lyric||'').slice(0,100000),translation=String(body.tlyric?.lyric||'').slice(0,100000);
   function parse(value){
@@ -69,27 +118,28 @@ function parseLyrics(body={}){
     }
     return lines.slice(0,1200);
   }
-  const native=[];let wordBudget=12000;
-  for(const row of String(body.yrc?.lyric||'').slice(0,256000).split(/\r?\n/).slice(0,1600)){
-    const match=/^\[(\d+),(\d+)\](.*)$/.exec(row);if(!match)continue;
-    const start=Number(match[1]),duration=Number(match[2]);if(start>86400000||duration>86400000)continue;
-    let text='';const words=[];
-    const tokens=[...match[3].matchAll(/\((\d+),(\d+),\d+\)/g)].slice(0,200);
-    for(let index=0;index<tokens.length;index++){
-      const token=tokens[index];if(wordBudget<=0||text.length>=500)break;
-      const fragment=match[3].slice(token.index+token[0].length,tokens[index+1]?.index).replace(/[\x00-\x1f\x7f]/g,' ').slice(0,500-text.length);if(!fragment)continue;
-      const rawStart=Number(token[1]),absolute=rawStart>=start-500?rawStart:start+rawStart;
-      const c0=text.length;text+=fragment;
-      if(absolute<=86400000){words.push({text:fragment,time:absolute/1000,duration:Math.max(.06,Math.min(86400,Number(token[2])/1000)),c0,c1:text.length});wordBudget--;}
+  const fallback=parse(raw);
+  const tracks = [
+    ['yrc',body.yrc?.lyric], ['qrc',body.qrc?.lyric], ['krc',body.krc?.lyric],
+    ['yrc',body.klyric?.lyric],
+  ].filter(([,text])=>text);
+  let lines=fallback;
+  let timingSource=fallback.some(line=>line.words?.length)?'enhanced-lrc-word':fallback.length?'lrc-line':'unsynced';
+  for (const [format,text] of tracks) {
+    const native=parseNative(text,format);
+    if (native.some(line=>line.words?.length)) {
+      lines=native;
+      timingSource=format+'-word';
+      break;
     }
-    if(!text)text=match[3].replace(/\(\d+,\d+,\d+\)/g,'').slice(0,500);
-    const leading=text.length-text.trimStart().length;text=text.trim();if(!isLyricText(text))continue;
-    const bounded=words.map(word=>({...word,c0:Math.max(0,word.c0-leading),c1:Math.min(text.length,Math.max(0,word.c1-leading))})).filter(word=>word.c1>word.c0);
-    native.push({time:start/1000,duration:duration/1000,text,...(bounded.length?{words:bounded}:{})});if(native.length>=1200)break;
+    if (!lines.length && native.length) {
+      lines=native;
+      timingSource=format+'-line';
+    }
   }
-  const lines=native.length?native.sort((a,b)=>a.time-b.time):parse(raw),translatedLines=parse(translation||String(body.ytlrc?.lyric||'').slice(0,100000));
+  const translatedLines=parse(translation||String(body.ytlrc?.lyric||'').slice(0,100000));
   for(const line of lines){const translated=translatedLines.find(value=>Math.abs(value.time-line.time)<.06);if(translated&&translated.text!==line.text)line.translation=translated.text;}
   const instrumental=body.nolyric===true||body.pureMusic===true;
-  return {lines:instrumental?[]:lines,timingSource:instrumental?'unsynced':native.some(line=>line.words?.length)?'yrc-word':native.length?'yrc-line':lines.some(line=>line.words?.length)?'enhanced-lrc-word':lines.length?'lrc-line':'unsynced',instrumental,unsynced:instrumental||lines.length?'':raw.split(/\r?\n/).map(lyricText).filter(Boolean).join('\n').slice(0,12000)};
+  return {lines:instrumental?[]:lines,timingSource:instrumental?'unsynced':timingSource,instrumental,unsynced:instrumental||lines.length?'':raw.split(/\r?\n/).map(lyricText).filter(Boolean).join('\n').slice(0,12000)};
 }
 module.exports={parseLyrics,isLyricText};

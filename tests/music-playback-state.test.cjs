@@ -6,13 +6,12 @@ test('metadata resume survives a new store without persisting media, credentials
 });
 test('resume bounds queue count, metadata bytes, positions and display-only values',()=>{const queue=Array.from({length:1300},(_,n)=>({id:String(n+1),title:'名'.repeat(160),artist:'人'.repeat(160),album:'专'.repeat(160),duration:200}));const value=normalize({queue,song:queue[0],position:9999,volume:99,mode:'invalid'});assert(value.queue.length<=1000);assert(Buffer.byteLength(JSON.stringify(value))<=MAX_BYTES);assert.equal(value.position,200);assert.equal(value.volume,1);assert.equal(value.mode,'sequence');assert.equal(normalize({song:{id:'no',title:'bad'}}).song,null);});
 
-test('Spotify resume retains its public page route while rejecting external URLs and unrelated provider fields',()=>{
- const song={id:'spotify:1234567890ABCDEFGHIJKL',title:'Song',artist:'Artist',duration:200,browserRoute:'/playlist/ABCDEFGHIJKLMNOPQRSTUV'};
- assert.equal(normalize({song,position:48}).song.browserRoute,song.browserRoute);
- for(const browserRoute of ['https://evil.test/','/settings','/search/query?token=secret'])assert.equal(normalize({song:{...song,browserRoute}}).song.browserRoute,undefined);
- assert.equal(normalize({song:{...song,id:'qq:track'}}).song.browserRoute,undefined);
+test('restoring a removed provider skips its song and retains supported queue entries',()=>{
+ const removed={id:'retired:12345',title:'Unavailable',artist:'Artist'};
+ const kept={id:'qq:ValidMid',title:'Available',artist:'Artist'};
+ const result=normalize({song:removed,position:51,queue:[removed,kept],volume:.4});
+ assert.equal(result.song,null);assert.equal(result.position,0);assert.deepEqual(result.queue.map(row=>row.id),[kept.id]);assert.equal(result.volume,.4);
 });
-
 test('invalid state shapes reset safely and cannot retain a position without a current song',()=>{for(const value of [null,false,'bad',42,[]])assert.deepEqual(normalize(value),normalize());assert.equal(normalize({song:null,queue:[],position:500}).position,0);});
 
 test('a damaged or oversized metadata file falls back safely and is repaired by the next explicit save',()=>{

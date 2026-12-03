@@ -12,7 +12,7 @@ test('native YRC retains real absolute/relative word clocks and translation with
 test('word progress holds an actual gap, follows current word and reverses on seek',()=>{
   const line={time:10,text:'ab',words:[{time:10,duration:1,c0:0,c1:1},{time:13,duration:2,c0:1,c1:2}]};
   assert.equal(progressAt(line,null,9),0);assert.equal(progressAt(line,null,10.5),.25);assert.equal(progressAt(line,null,12),.5);assert.equal(progressAt(line,null,14),.75);assert.equal(progressAt(line,null,16),1);assert.equal(progressAt(line,null,10),0);
-  const lrc={time:5,text:'not word timed'};const at=progressAt(lrc,{time:10},7.5);assert(at>.50&&at<.51);assert.equal(progressAt(lrc,null,100,12),1);
+  const lrc={time:5,text:'not word timed'};assert.equal(progressAt(lrc,{time:10},4.99),0);assert.equal(progressAt(lrc,{time:10},5),1);assert.equal(progressAt(lrc,null,100,12),1);
 });
 test('malformed YRC timestamps and words stay bounded while ordinary LRC remains available',()=>{
   const invalid=parseLyrics({yrc:{lyric:'[999999999999,1000](0,1,0)bad\nnot valid'},lrc:{lyric:'[00:00.00]fallback'}});assert.equal(invalid.lines[0].text,'fallback');

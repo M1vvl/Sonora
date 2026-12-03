@@ -90,31 +90,5 @@
         }
       ]
     }
-  ],
-  "sonicPorts": [
-    {
-      "origin": "sonic-topography-preset.js",
-      "path": "sonic-topography-preset.js",
-      "sha256": "c4b48ae186e5893b87e512e0eb644f97695f3d1f4778505e3ffec652fd31944d",
-      "bytes": 43484,
-      "adaptation": "unchanged"
-    },
-    {
-      "origin": "js/modules/03-beat/06-sonic-audio-monitor.js",
-      "path": "sonic-audio-monitor.js",
-      "sha256": "3818caffc1e0a32410777ce54fc3831594f95ba826f85ec3be502530a54762d0",
-      "bytes": 32882,
-      "adaptation": "unchanged"
-    }
-  ],
-  "sonicShader": {
-    "origin": "public/js/modules/02-visual/00-pointer-cover-particles.js",
-    "starBranchSHA256": "a79c9a806c53e57f1feee27c23b839bbec4a38d6433cd1f75fa16da0fb43784f",
-    "starBranchBytes": 4344,
-    "commonTailSHA256": "0f0cc64ebd0ad6ebc3936fff2462c1f66911d7e3e12502c0330be7ae56a542e9",
-    "retainedPresets": [
-      0,
-      7
-    ]
-  }
+  ]
 }

@@ -13,7 +13,7 @@ function createState(dataDir,{installedRulesPath=path.join(process.env.APPDATA||
     data={version:1,rules:rules.map(r=>({...r,id:r.name,enabled:true})),network:validateNetwork(),history:[],importedFrom};
   }
   data.rules=Array.isArray(data.rules)?data.rules:[];
-  data.history=Array.isArray(data.history)?data.history.slice(0,100):[];
+  data.history=Array.isArray(data.history)?data.history:[];
   data.historyRevision=Number.isSafeInteger(data.historyRevision)&&data.historyRevision>=0?data.historyRevision:0;
   try{data.network=validateNetwork(data.network);}catch{data.network=validateNetwork();}
   // Writes serialize in call order. Atomic rename protects the previous valid state.

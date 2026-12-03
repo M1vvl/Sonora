@@ -43,15 +43,22 @@ function createAccountLocation(profileDirectory) {
       if (await fs.lstat(destination).catch(() => null)) throw new Error('目标账号目录已存在，请重新选择保存文件夹');
       if (config.active && contains(config.active, destination)) throw new Error('目标目录不能位于当前账号目录内');
       // Keep the original copy until the complete destination is committed.
-      const source = config.active || path.join(profileDirectory, 'music');
+      const source = musicDirectory();
       await fs.mkdir(staging, {recursive: true});
       const filter = sourcePath => !['Cache','Code Cache','GPUCache','DawnCache','ShaderCache','GrShaderCache',
         'SingletonLock','SingletonSocket','SingletonCookie','DevToolsActivePort'].includes(path.basename(sourcePath));
-      try {await fs.cp(source, path.join(staging, 'music'), {recursive: true, filter});}
-      catch (failure) {if (failure.code !== 'ENOENT') throw failure;}
+      const musicTarget = path.join(staging, 'music');
+      await fs.mkdir(musicTarget, {recursive: true});
+      // Move only files owned by the current music services. Retired browser
+      // profiles and credential stores stay at their original private location.
+      for (const name of ['music-auth.json','music-qishui-auth.json','music-playback.json',
+        'music-state.json','music-visuals.json','music-memory.json']) {
+        try {await fs.copyFile(path.join(source, name), path.join(musicTarget, name));}
+        catch (failure) {if (failure.code !== 'ENOENT') throw failure;}
+      }
       const partitions = config.active ? path.join(config.active, 'sessions') : path.join(profileDirectory, 'Partitions');
       await fs.mkdir(path.join(staging, 'sessions'), {recursive: true});
-      for (const provider of ['qq','kugou','qishui','spotify']) {
+      for (const provider of ['qq','kugou','qishui']) {
         const name = config.active ? provider : 'agent-pulse-' + provider + '-official';
         try {await fs.cp(path.join(partitions, name), path.join(staging, 'sessions', provider), {recursive: true, filter});}
         catch (failure) {if (failure.code !== 'ENOENT') throw failure;}

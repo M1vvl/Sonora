@@ -46,30 +46,27 @@ function setView(view){
     toast(error?.message||'面板加载失败，已打开设置');
   }
 }
-function renderEdgeSetting(){
- const mode=state.settings.islandEdge||'refract';
- $('setting-liquid-edge').value=mode;
- $('liquid-edge-status').textContent=mode==='off'?'液态玻璃已关闭':'Veyra Liquid Glass';
+function renderSettings() {
+  const settings = state.settings;
+  if (document.documentElement.dataset.interfaceTheme !== window.PulseThemes.normalize(settings.interfaceTheme)) {
+    window.PulseThemes.apply(document.documentElement, settings.interfaceTheme);
+  }
+  themePicker.setValue(settings.interfaceTheme);
+  $('setting-autostart').checked = Boolean(settings.launchAtLogin);
+  const interval = $('setting-interval');
+  interval.value = [...interval.options].some(option=>Number(option.value)===settings.pollIntervalMs) ? settings.pollIntervalMs : 1500;
 }
-function renderSettings(){const s=state.settings;dashboardMaterial.update(s);if(document.documentElement.dataset.interfaceTheme!==window.PulseThemes.normalize(s.interfaceTheme))window.PulseThemes.apply(document.documentElement,s.interfaceTheme);themePicker.setValue(s.interfaceTheme);renderEdgeSetting();$('setting-activity-motion').value=s.activityMotion||'scroll';$('setting-music-cover').checked=s.musicCover!==false;$('setting-cover-motion').value=s.musicCoverMotion||'rotate';$('setting-music').checked=s.musicReactive!==false;$('setting-audio-source').value=s.audioSourceMode==='music'?'music':'auto';$('setting-island').checked=s.islandEnabled!==false;$('setting-topmost').checked=s.alwaysOnTop!==false;$('setting-island-autohide').checked=s.islandAutoHide===true;$('setting-autostart').checked=Boolean(s.launchAtLogin);$('setting-interval').value=[...$('setting-interval').options].some(option=>Number(option.value)===Number(s.pollIntervalMs))?s.pollIntervalMs:1500;$('setting-material').value=s.islandMaterial==='css'?'css':'acrylic';$('material-status').textContent=s.islandMaterial==='acrylic'?'清透兼容模式':'清透模式 · 壁纸与下层窗口透过可见';}
 async function saveSettings(patch){try{const result=await call('saveSettings',patch);if(result?.error)throw new Error(result.error);state.settings={...state.settings,...patch,...(result?.settings||result||{})};renderSettings();}catch(error){renderSettings();toast(error?.message||'设置保存失败');}}
 document.querySelectorAll('[data-view]').forEach(button => {
   button.addEventListener('click', () => setView(button.dataset.view));
 });
 $('close-button').addEventListener('click', () => action('windowAction', ['hide']));
-$('setting-island').addEventListener('change',event=>saveSettings({islandEnabled:event.target.checked}));
-$('setting-topmost').addEventListener('change',event=>saveSettings({alwaysOnTop:event.target.checked}));
-$('setting-island-autohide').addEventListener('change',event=>saveSettings({islandAutoHide:event.target.checked}));
 $('setting-autostart').addEventListener('change',event=>saveSettings({launchAtLogin:event.target.checked}));
 $('setting-interval').addEventListener('change',event=>saveSettings({pollIntervalMs:Number(event.target.value)}));
-$('setting-material').addEventListener('change',event=>saveSettings({islandMaterial:event.target.value}));
-$('setting-music').addEventListener('change',event=>saveSettings({musicReactive:event.target.checked}));
-$('setting-audio-source').addEventListener('change',event=>saveSettings({audioSourceMode:event.target.value}));
-$('setting-music-cover').addEventListener('change',event=>saveSettings({musicCover:event.target.checked}));
-$('setting-cover-motion').addEventListener('change',event=>saveSettings({musicCoverMotion:event.target.value}));
-$('setting-activity-motion').addEventListener('change',event=>saveSettings({activityMotion:event.target.value}));
-$('setting-liquid-edge').addEventListener('change',event=>saveSettings({islandEdge:event.target.value}));
-const dashboardMaterial=window.PulseDashboardMaterial.create({document,saveSettings});window.pulse?.onDashboardShape?.(value=>dashboardMaterial.setShape(value));window.pulse?.onDashboardMaterial?.(value=>dashboardMaterial.setDiagnostics(value));const themePicker=window.PulseThemes.mount($('theme-options'),{value:state.settings.interfaceTheme,onChange:id=>saveSettings({interfaceTheme:id})});hydrateIcons();renderSettings();
+const unsubscribeShape=window.pulse?.onDashboardShape?.(value=>{
+  document.documentElement.dataset.dashboardSquare=String(value?.radiusDIP===0);
+});
+const themePicker=window.PulseThemes.mount($('theme-options'),{value:state.settings.interfaceTheme,onChange:id=>saveSettings({interfaceTheme:id})});hydrateIcons();renderSettings();
 function applySettings(settings) {
   if (dashboardDisposed || !settings) return;
   state.settings = {...state.settings, ...settings};
@@ -91,7 +88,7 @@ window.pulse?.onSettings?.(applySettings);
 window.addEventListener('pagehide', () => {
   dashboardDisposed = true;
   clearTimeout(state.toastTimer);
-  dashboardMaterial.dispose();
+  unsubscribeShape?.();
   animeUI?.dispose();
   moviesUI?.dispose();
   musicUI?.dispose();

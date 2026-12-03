@@ -1,6 +1,6 @@
 (function(host,factory){'use strict';const value=factory();if(typeof module==='object'&&module.exports)module.exports=value;else host.PulsePlayerSettings=value;})(typeof window==='object'?window:globalThis,function(){
   'use strict';
-  const DEFAULTS=Object.freeze({superResolution:'quality',outputResolution:'2160p',aspect:'contain',speed:1,volume:100,mute:false,brightness:0,contrast:0,saturation:0,gamma:0});
+  const DEFAULTS=Object.freeze({superResolution:'quality',outputResolution:'2160p',aspect:'contain',speed:1,volume:40,mute:false,brightness:0,contrast:0,saturation:0,gamma:0});
   const SR_MODES=Object.freeze([{value:'off',label:'关闭'},{value:'efficiency',label:'效率档'},{value:'quality',label:'质量档'}].map(Object.freeze));
   const OUTPUT_MODES=Object.freeze([{value:'auto',label:'自动'},{value:'1080p',label:'1080p',width:1920,height:1080},{value:'1440p',label:'2K · 1440p',width:2560,height:1440},{value:'2160p',label:'4K · 2160p',width:3840,height:2160}].map(Object.freeze));
   const ASPECTS=Object.freeze([{value:'contain',label:'适应画面'},{value:'cover',label:'填满画面'},{value:'fill',label:'拉伸填充'},{value:'16:9',label:'16:9'},{value:'4:3',label:'4:3'}].map(Object.freeze));

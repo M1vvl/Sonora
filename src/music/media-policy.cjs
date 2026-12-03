@@ -2,7 +2,7 @@
 
 // Provider API results become opaque local streams. The same exact CDN rules
 // apply to redirects. Renderer input never grants an arbitrary proxy host.
-const IMAGE_HOSTS = new Set(['y.gtimg.cn','qpic.y.qq.com','q1.qlogo.cn','thirdqq.qlogo.cn','imge.kugou.com','imgessl.kugou.com','stdmusicidimg.kugou.com','i.scdn.co','profile-images.scdn.co','image-cdn-ak.spotifycdn.com','pickasso.spotifycdn.com']);
+const IMAGE_HOSTS = new Set(['y.gtimg.cn','qpic.y.qq.com','q1.qlogo.cn','thirdqq.qlogo.cn','imge.kugou.com','imgessl.kugou.com','stdmusicidimg.kugou.com']);
 const AUDIO_HOSTS = new Set(['ws.stream.qqmusic.qq.com','isure.stream.qqmusic.qq.com','dl.stream.qqmusic.qq.com','aqqmusic.tc.qq.com']);
 const KUGOU_AUDIO_HOST = /^(?:fs\d*|webfs\.(?:hw|ali|tx)|fs\.(?:hw|ali|tx)|fsandroid\.(?:hw|ali|tx))\.kugou\.com$/;
 function secureURL(value, limit = 8192) {

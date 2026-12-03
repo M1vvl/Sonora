@@ -17,7 +17,7 @@
     const on=(target,name,callback,options)=>{target.addEventListener(name,callback,options);listeners.push(()=>target.removeEventListener(name,callback,options));};
     const frame=callback=>view.requestAnimationFrame?view.requestAnimationFrame(callback):view.setTimeout(callback,0);
     const cancelFrame=id=>view.cancelAnimationFrame?view.cancelAnimationFrame(id):view.clearTimeout(id);
-    let current=null,settings={...model.DEFAULTS},playback={position:0,duration:0,paused:true,volume:100,mute:false,speed:1};
+    let current=null,settings={...model.DEFAULTS},playback={position:0,duration:0,paused:true,volume:model.DEFAULTS.volume,mute:false,speed:1};
     let disposed=false,hls=null,source=null,activePlaybackId=null,lastProgress=0,native=false,panel=null,episodeSignature='',viewportFrame=0,viewportTimer=null,chromeExitTimer=null,lastViewport='',seeking=false,previewPosition=null,lastMessage='',statusError=false;
     document.body.dataset.chromeHidden='false';document.body.dataset.chromeCollapsed='false';
     const chrome=chromeModel.create({schedule:(callback,delay)=>view.setTimeout(callback,delay),cancel:id=>view.clearTimeout(id),onChange:presentChrome});

@@ -1,0 +1,88 @@
+/* Both settings surfaces use the same rim, tint and optical depth as the lyric transport. */
+:is(.music-visual-panel,.desktop-lyrics-settings){
+  --sheet-ink:#f3f5f6;
+  --sheet-muted:#c1c9cd;
+  --sheet-line:#e0edf225;
+  --sheet-control:#e8f0f111;
+  --sheet-highlight:#d5e7ec;
+  color-scheme:dark;color:var(--sheet-ink);
+  background:linear-gradient(150deg,#ffffff0c,transparent 58%),color-mix(in srgb,#242629 86%,transparent);
+  border:1px solid var(--frosted-glass-edge,#e7f6fc66);
+  backdrop-filter:var(--frosted-glass-filter,blur(18px) saturate(125%));
+  box-shadow:var(--frosted-glass-shadow,inset 0 1px 1px #fff6,inset 0 -1px 1px #d1edf526,0 8px 28px #0004);
+  border-radius:20px;font:400 13px/1.45 "Segoe UI","Microsoft YaHei UI",sans-serif;
+}
+.music-visual-panel{padding:18px 19px 12px}
+.music-visual-panel>header,.desktop-lyrics-settings header{align-items:center;border:0;gap:8px}
+.music-visual-panel>header strong,.desktop-lyrics-settings header strong{font-size:17px;font-weight:600;letter-spacing:.01em}
+.music-visual-panel>header small,.music-visual-panel .music-visual-save-status{color:var(--sheet-muted);font-size:11px;letter-spacing:0}
+.music-visual-panel button,.desktop-lyrics-settings button{font:inherit;cursor:pointer;color:inherit;border:0;background:var(--sheet-control);border-radius:7px}
+.music-visual-panel button:hover,.desktop-lyrics-settings button:hover{background-color:#ffffff20}
+.music-visual-panel>header>.music-visual-save{border:1px solid #ffffff32;background:#ffffff14;border-radius:18px}
+.music-visual-panel>header>[data-visual-action=close],.desktop-lyrics-settings header button{display:grid;place-items:center;width:30px;height:30px;border:0;background:transparent;border-radius:50%;padding:6px}
+.desktop-lyrics-settings header svg{width:17px;height:17px;stroke:currentColor;stroke-width:1.6;fill:none}
+.music-visual-tabs{margin:0;padding:0;gap:0;border:0;border-bottom:1px solid var(--sheet-line);border-radius:0}
+.music-visual-tabs button{position:relative;color:var(--sheet-muted);background:transparent;font-size:12px;padding:10px 2px;border-radius:0}
+.music-visual-tabs button[aria-selected=true]{color:white;background:transparent;box-shadow:none;font-weight:600}
+.music-visual-tabs button[aria-selected=true]::after{content:"";position:absolute;bottom:-1px;left:24%;right:24%;height:2px;background:var(--sheet-highlight)}
+.music-visual-group{margin:0;padding:15px 0;background:none;border:0;border-bottom:1px solid var(--sheet-line);border-radius:0;box-shadow:none}
+.music-visual-group h3{font-size:13px;color:var(--sheet-ink);margin-bottom:8px}
+.music-visual-field{border:0;min-height:34px;padding:4px 0;font-size:12px}
+.music-visual-field>span,.music-visual-group p,.music-visual-panel .music-visual-note{color:var(--sheet-muted)}
+.music-visual-field output,.desktop-lyrics-settings output{color:var(--sheet-muted);font-size:11px;font-variant-numeric:tabular-nums}
+.music-visual-field select{color:var(--sheet-ink);background:#373a3d;border:1px solid var(--sheet-line);font-size:12px}
+.music-visual-panel .music-visual-reset{color:var(--sheet-muted);min-width:24px;min-height:26px}
+.music-visual-presets button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--sheet-highlight)}
+.desktop-lyrics-settings{box-sizing:border-box;position:fixed;inset:auto;margin:0;width:min(292px,calc(100vw - 16px));max-height:calc(100vh - 16px);padding:17px 18px 10px}
+.desktop-lyrics-settings::backdrop{background:#10121420}
+.desktop-lyrics-settings header,.desktop-lyrics-settings form>label{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.desktop-lyrics-settings header{padding-bottom:12px;border-bottom:1px solid var(--sheet-line)}
+.desktop-lyrics-settings form>label{flex-wrap:wrap;margin:13px 0}
+.desktop-lyrics-settings fieldset{padding:0;margin:14px 0;border:0}
+.desktop-lyrics-settings legend{margin-bottom:7px;padding:0}
+.lyrics-positions{display:flex;gap:2px;background:#0002;border-radius:8px;padding:3px}
+.lyrics-positions label{flex:1;position:relative;text-align:center;padding:5px;border-radius:6px;cursor:pointer;color:var(--sheet-muted)}
+.lyrics-positions input{position:absolute;inset:0;opacity:0;margin:0;width:100%;cursor:pointer}
+.lyrics-positions label:has(:checked){color:white;background:#ffffff21;box-shadow:inset 0 1px #ffffff28}
+.desktop-lyrics-settings footer{border-top:1px solid var(--sheet-line);padding-top:7px;text-align:right}
+.desktop-lyrics-settings footer button{padding:5px 7px;background:transparent;color:var(--sheet-muted);font-size:12px}
+.music-visual-field input[type=range],.desktop-lyrics-settings input[type=range]{accent-color:var(--sheet-highlight)}
+.desktop-lyrics-settings input[type=range]{width:100%;height:16px;margin:0;cursor:pointer}
+:is(.music-visual-panel,.desktop-lyrics-settings) input[type=checkbox]{
+  appearance:none;box-sizing:border-box;flex:none;position:relative;width:31px;height:18px;margin:0 0 0 auto;
+  border:1px solid #ffffff58;border-radius:14px;background:#12161966;cursor:pointer}
+:is(.music-visual-panel,.desktop-lyrics-settings) input[type=checkbox]::before{content:"";display:block;position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:#b8c1c5}
+:is(.music-visual-panel,.desktop-lyrics-settings) input[type=checkbox]:checked{background:var(--sheet-highlight);border-color:var(--sheet-highlight)}
+:is(.music-visual-panel,.desktop-lyrics-settings) input[type=checkbox]:checked::before{background:#323a40;transform:translateX(13px)}
+:is(.music-visual-panel,.desktop-lyrics-settings) :focus-visible,.lyrics-positions label:has(:focus-visible){outline:2px solid var(--sheet-highlight);outline-offset:2px}
+@media(forced-colors:active){:is(.music-visual-panel,.desktop-lyrics-settings) input[type=checkbox]{appearance:auto} .lyrics-positions label:has(:checked){outline:1px solid SelectedItem}}
+.lyrics-colors:not([hidden]){display:flex;gap:14px;margin:0 0 14px}
+.lyrics-colors label{display:flex;align-items:center;gap:6px;color:var(--sheet-muted);font-size:12px}
+.lyrics-colors input{width:28px;height:25px;padding:2px;background:transparent;border:1px solid var(--sheet-line);border-radius:6px;cursor:pointer}
+.lyrics-colors input::-webkit-color-swatch-wrapper{padding:1px}
+.lyrics-colors input::-webkit-color-swatch{border:0;border-radius:3px}
+/* Keep the app-wide native select and its top-layer picker on the sheet palette. */
+:is(.music-visual-panel,.desktop-lyrics-settings){
+  --text:var(--sheet-ink);--muted:var(--sheet-muted);
+  --surface:#292a2d;--surface-raised:#393b3d;--bg:#242527;
+  --border:var(--sheet-line);--border-strong:#ffffff36;--accent:var(--sheet-highlight);--accent-ink:#22282b;
+}
+:is(.music-visual-panel,.desktop-lyrics-settings) select:not([multiple]):not([size]){
+  min-width:90px;min-height:28px;padding:3px 9px;border-radius:7px;
+  font:inherit;font-size:12px;color:var(--sheet-ink);background:#ffffff0e;border:1px solid var(--sheet-line);
+}
+:is(.music-visual-panel,.desktop-lyrics-settings) select:not([multiple]):not([size])::picker(select){
+  background:#303133f5;border:1px solid #ffffff35;border-radius:9px;color:var(--sheet-ink);
+}
+:is(.music-visual-panel,.desktop-lyrics-settings) select:not([multiple]):not([size])::picker-icon{
+  content:"";width:6px;height:6px;margin-inline:4px;border:solid var(--sheet-muted);
+  border-width:0 1.5px 1.5px 0;transform:rotate(45deg);align-self:center;
+}
+.music-visual-field input[type=color],.lyrics-colors input[type=color]{
+  box-sizing:border-box;width:36px;height:24px;border:1px solid #ffffff38;border-radius:7px;
+  padding:3px;background:#ffffff0b;cursor:pointer;
+}
+.music-visual-field input[type=color]::-webkit-color-swatch-wrapper{padding:0}
+.music-visual-field input[type=color]::-webkit-color-swatch{border:0;border-radius:4px}
+.music-visual-field .music-visual-reset{display:grid;place-items:center;padding:3px;border:0;border-radius:6px;background:transparent;color:var(--sheet-muted)}
+.music-visual-field .music-visual-reset:hover{background:var(--sheet-control);color:white}

@@ -2,7 +2,6 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const loader=require('../ui/music/playlist-loader.js');
 const queue=require('../ui/music/queue.js');
-const {collectSpotify}=require('../src/music/spotify-collection.cjs');
 const {JSDOM}=require('jsdom');
 const workspace=require('../ui/music/music-workspace.js');
 const library=require('../ui/music/library.js');
@@ -42,18 +41,8 @@ test('playing a sidebar or 3D shelf playlist also pages the whole list instead o
     const settle=async()=>{for(let i=0;i<8;i++)await new Promise(resolve=>setImmediate(resolve));};
     try{ui.activate();ui.configure({mode,autoHide:false});ui.open();await settle();
       if(mode==='stage')root.querySelector('[data-stage-action="play"]').click();
-      else{root.querySelector('[data-library-playlist="8"]').click();await settle();root.querySelector('[data-library-action="play"]').click();}
+      else{root.querySelector('[data-library-playlist="8"]').click();await settle();root.querySelector('[data-record-index="0"]').click();root.querySelector('[data-record-play]').click();}
       await settle();assert.equal(played.queue.length,61);assert.equal(played.queue.at(-1).id,'61');
     }finally{ui.dispose();dom.window.close();}
   }
-});
-test('Spotify full playlist collection passes the old 16-scroll and 500-track limits and verifies the real bottom',async()=>{
-  let at=600;const all=Array.from({length:620},(_,i)=>({id:'spotify:'+i}));
-  const page=()=>({songs:all.slice(at,at+20),playlists:[]});
-  const value=await collectSpotify({navigate:async()=>page(),read:async()=>page(),reset:async()=>{at=0;},wait:async()=>{},scroll:async()=>{at=Math.min(600,at+20);return {atBottom:at===600};}},'/playlist/test',{complete:true});
-  assert.equal(value.songs.length,620);assert.equal(value.collectionComplete,true);assert.equal(value.songs.at(-1).id,'spotify:619');
-});
-test('Spotify cannot report a virtualized list as complete when the page stalls before its bottom',async()=>{
-  let checks=0;
-  await assert.rejects(collectSpotify({navigate:async()=>({songs:[track(0)]}),read:async()=>({songs:[track(0)]}),wait:async()=>{},scroll:async()=>({atBottom:false}),check:()=>{if(++checks>12)throw new Error('cancelled');}},'/playlist/test',{complete:true}),/cancelled/);
 });

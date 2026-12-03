@@ -18,3 +18,13 @@ test('live playback clock and real spectrum update without mouse, including redu
 test('legacy removed preset values cannot create another source context',()=>{
  const f=fixture();try{const initial=f.latest();f.ready();f.message(initial,'pulse-preset-presented',{nativeLyrics:true});f.engine.update({preset:'planet'});assert.equal(f.latest(),initial);assert.equal(f.engine.getState().preset,'cover');assert.equal(f.document.querySelectorAll('iframe').length,1);f.engine.deactivate();assert.equal(f.document.querySelectorAll('iframe').length,0);assert.equal(f.jobs.size,0);}finally{f.close();}
 });
+
+test('live Latent stays animated with reduced system motion and eases to its pause speed',async()=>{
+ const f=fixture({reduced:true}), frames=[];
+ try {
+   f.view.PulseImmersiveProjection={load:async()=>({mountBackground:()=>({frame:(...args)=>frames.push(args),dispose(){}})})};
+   f.engine.update({preset:'latent'});await Promise.resolve();
+   assert.deepEqual(frames.at(-1).slice(1,3),[false,false]);
+   f.pause();assert.deepEqual(frames.at(-1).slice(1,3),[true,false]);
+ }finally{f.close();}
+});

@@ -18,5 +18,5 @@
 .music-official-playlist span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .music-official-playlist small{flex:none;color:var(--muted)}
 
-/* The platform list owns the sheet height, including its reduced five rows. */
+/* The platform list owns the sheet height, as account rows are added or removed. */
 .music-connection-graph{min-height:0}

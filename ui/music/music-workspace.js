@@ -5,9 +5,9 @@
   const playIcon='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8.5 5.5 10.5 6.5-10.5 6.5Z" fill="currentColor"/></svg>';
   function create({root,searchRoot,api,imageURL=value=>value,onPlay=()=>{},cardsFactory,onError=()=>{},onNotice=()=>{}}={}){
     if(!root?.ownerDocument||!searchRoot||typeof api!=='function')throw new TypeError('Music workspace needs roots and API');
-    const $=selector=>root.querySelector(selector),state={active:false,obscured:false,disposed:false,query:'',songs:[],playlists:[],recent:[],cards:[],mode:'public',recommendationLabel:'公开每日推荐',loading:false,seedId:null,discovery:null,pendingMode:null,homePlaylists:[],discoveryModes:null,discoveryLabels:{},webPlayer:false,webPath:'/'},listeners=[];
+    const $=selector=>root.querySelector(selector),state={active:false,obscured:false,disposed:false,query:'',songs:[],playlists:[],recent:[],cards:[],mode:'public',recommendationLabel:'公开每日推荐',loading:false,seedId:null,discovery:null,pendingMode:null,homePlaylists:[],discoveryModes:null,discoveryLabels:{}},listeners=[];
     let visibleSongs=100;
-    let generation=0,homeRequest=null,dayTimer=null,visit=0,deckLoaded=false,webFrame=null,webObserver=null,webKey=null,webVisible=false,webGeneration=0,webRequestedPath=null,webNavigate=false;
+    let generation=0,homeRequest=null,dayTimer=null,visit=0,deckLoaded=false;
     const modeViews=new Map(),modeResults=new Map(),modeJobs=new Map();
     const modeSpecs=[['daily','每日推荐'],['radar','私人雷达'],['fm','私人漫游'],['heart','心动模式'],['similar','相似歌曲']];
     const modeTitle=mode=>state.discoveryLabels[mode]||modeSpecs.find(value=>value[0]===mode)?.[1]||'音乐发现';
@@ -24,27 +24,6 @@
     const playlistsScroll=scrollModule?.create({viewport:$('.music-playlist-list'),onScroll:()=>covers?.refresh(),cardSelector:'.music-playlist'});
     const on=(target,event,handler,options)=>{target.addEventListener(event,handler,options);listeners.push(()=>target.removeEventListener(event,handler,options));};
     async function request(action,payload={}){const result=await api(action,payload);if(result?.error)throw new Error(result.error);return result||{};}
-    const webSection=root.ownerDocument.createElement('section');webSection.className='music-spotify-web-workspace';webSection.hidden=true;webSection.innerHTML='<nav class="music-spotify-web-toolbar" aria-label="Spotify 播放器"><div class="music-spotify-web-tabs"><button type="button" data-spotify-path="/" aria-current="page">推荐</button><button type="button" data-spotify-path="/collection/playlists">我的歌单</button><button type="button" data-spotify-path="/collection/tracks">收藏歌曲</button></div><button type="button" class="music-spotify-browser" data-spotify-browser>在浏览器中播放</button></nav><div class="music-spotify-web-surface" aria-label="Spotify 官方播放器"><p role="status">正在打开 Spotify 官方播放器…</p><button type="button" data-spotify-retry hidden>重新加载</button></div>';root.append(webSection);
-    function hideWebPlayer(){
-      webGeneration++;if(webFrame!==null)root.ownerDocument.defaultView.cancelAnimationFrame?.(webFrame);webFrame=null;webKey=null;
-      if(!webVisible)return;webVisible=false;request('platformWebPlayer',{provider:'spotify',visible:false}).catch(()=>{});
-    }
-    function syncWebPlayer(){
-      if(state.disposed||!state.active||state.obscured||!state.webPlayer){hideWebPlayer();return;}
-      const rect=$('.music-spotify-web-surface').getBoundingClientRect(),bounds={x:Math.round(rect.left),y:Math.round(rect.top),width:Math.round(rect.width),height:Math.round(rect.height)};
-      if(bounds.width<120||bounds.height<120){hideWebPlayer();return;}
-      const key=JSON.stringify([bounds,state.webPath]);if(key===webKey)return;webKey=key;webVisible=true;const ticket=++webGeneration;
-      // Bounds/visibility changes retain navigation performed inside Spotify.
-      const navigation=webNavigate||webRequestedPath!==state.webPath?{path:state.webPath,...(webNavigate?{navigate:true}:{})}:{};webRequestedPath=state.webPath;webNavigate=false;
-      request('platformWebPlayer',{provider:'spotify',visible:true,bounds,...navigation}).then(()=>{if(ticket===webGeneration&&!state.disposed){$('.music-spotify-web-surface p').textContent='Spotify 官方推荐、歌单与收藏';$('[data-spotify-retry]').hidden=true;}}).catch(error=>{if(ticket!==webGeneration||state.disposed)return;webKey=null;webRequestedPath=null;$('.music-spotify-web-surface p').textContent=error.message||'Spotify 官方页面暂时无法打开';$('[data-spotify-retry]').hidden=false;});
-    }
-    function scheduleWebPlayer(){if(webFrame!==null||state.disposed||!state.webPlayer||!state.active||state.obscured)return;const view=root.ownerDocument.defaultView;if(!view.requestAnimationFrame){syncWebPlayer();return;}webFrame=view.requestAnimationFrame(()=>{webFrame=null;syncWebPlayer();});}
-    function renderWebPlayer(){
-      $('.music-content-grid').hidden=state.webPlayer;webSection.hidden=!state.webPlayer;root.closest('.music-view')?.classList.toggle('has-spotify-web-player',state.webPlayer);root.dataset.provider=state.provider||'netease';
-      for(const button of root.querySelectorAll('[data-spotify-path]')){if(button.dataset.spotifyPath===state.webPath)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');}
-      syncWebPlayer();scheduleWebPlayer();
-    }
-    function navigateWebPlayer(path){state.webPath=path;webNavigate=true;webKey=null;state.query=path.startsWith('/search/')?searchRoot.querySelector('input').value.trim():'';searchRoot.querySelector('.music-search-clear').hidden=!state.query;renderWebPlayer();}
     function notice(value=''){if(!state.disposed)onNotice(value);}
     function cover(value,size=80,priority=false){const url=imageURL(value||'');return url?`<img data-cover ${priority?'data-cover-priority="high" ':''}width="${size}" height="${size}" ${priority?'src':'data-cover-src'}="${esc(url)}" alt="" loading="${priority?'eager':'lazy'}" decoding="async">`:'<span class="music-cover-fallback" aria-hidden="true">♪</span>';}
     const duration=value=>{const seconds=Math.max(0,Math.floor(Number(value)||0));return seconds?`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,'0')}`:'';};
@@ -74,7 +53,7 @@
       }
     }
     function render(){
-      renderWebPlayer();if(state.webPlayer)return;
+      root.dataset.provider=state.provider||'netease';
       if(state.disposed)return;$('.music-playlists-section h2').textContent='推荐歌单';$('.music-songs-heading').textContent=state.discovery?state.query:state.query?'搜索结果':'为你推荐歌曲';$('.music-song-count').textContent=state.songs.length?`${state.songs.length} 首`:'';renderModes();
       $('.music-recommendation-mode').textContent=state.recommendationLabel;
       $('.music-playlist-list').innerHTML=state.playlists.length?state.playlists.slice(0,18).map((item,index)=>`<button class="music-playlist" type="button" data-music-playlist="${esc(item.id)}"><span class="music-playlist-cover">${cover(item.coverURL,384,index===0)}<span class="music-cover-play">${playIcon}</span></span><strong title="${esc(item.title)}">${esc(item.title)}</strong><small>${esc(item.subtitle||'精选歌单')}</small></button>`).join(''):`<p class="music-empty-copy">${state.loading?'正在寻找歌单…':state.query?'没有找到相关歌单。':'歌单暂时未能加载，稍后可再试。'}</p>`;
@@ -103,8 +82,7 @@
         try{
           const result=await request('home',{refreshPlaylists:true});
           if(state.disposed||!state.active||ticket!==generation)return;
-          state.provider=result.provider||'netease';state.webPlayer=state.provider==='spotify'&&result.webPlayer===true;
-          if(state.webPlayer){clearModes();clearDay();state.songs=[];state.playlists=[];state.homePlaylists=[];state.recent=[];state.cards=[];state.discoveryModes=[];cards?.deactivate();covers?.deactivate();playlistsScroll?.deactivate();return;}
+          state.provider=result.provider||'netease';
           state.songs=Array.isArray(result.songs)?result.songs:[];
           state.playlists=Array.isArray(result.playlists)?result.playlists:[];
           state.homePlaylists=state.playlists;
@@ -137,13 +115,11 @@
       catch(value){if(ticket===generation){state.query=modeTitle(mode);state.songs=[];notice(value.message||'该发现模式暂时不可用');}}
       finally{if(ticket===generation&&!state.disposed){state.loading=false;state.pendingMode=null;render();const section=$('.music-songs-section');section.scrollIntoView?.({block:'start',behavior:root.ownerDocument.defaultView.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}}
     }
-    on(searchRoot,'submit',event=>{event.preventDefault();const query=searchRoot.querySelector('input').value.trim();if(state.webPlayer)navigateWebPlayer(query?'/search/'+encodeURIComponent(query):'/');else search(query);});on(searchRoot.querySelector('.music-search-clear'),'click',()=>{if(state.webPlayer){searchRoot.querySelector('input').value='';navigateWebPlayer('/');}else home({force:true});});
+    on(searchRoot,'submit',event=>{event.preventDefault();const query=searchRoot.querySelector('input').value.trim();search(query);});on(searchRoot.querySelector('.music-search-clear'),'click',()=>{home({force:true});});
     on(root,'click',event=>{if(event.target.closest('[data-music-more-songs]')){visibleSongs+=100;render();return;}const mode=event.target.closest('[data-music-discovery]');if(mode){discover(mode.dataset.musicDiscovery);return;}const song=event.target.closest('[data-music-song]');if(song){const list=song.dataset.songList==='recent'?state.recent:state.songs;play(list.find(item=>String(item.id)===song.dataset.musicSong));return;}const target=event.target.closest('[data-music-playlist]');if(target)playlist(target.dataset.musicPlaylist);});
     on(root,'error',event=>{if(event.target.tagName==='IMG'){event.target.hidden=true;event.target.parentNode.classList.add('cover-unavailable');}},true);
-    on(webSection,'click',event=>{const path=event.target.closest('[data-spotify-path]');if(path){navigateWebPlayer(path.dataset.spotifyPath);return;}if(event.target.closest('[data-spotify-retry]')){webKey=null;webRequestedPath=null;syncWebPlayer();return;}if(event.target.closest('[data-spotify-browser]'))request('platformWebPlayer',{provider:'spotify',action:'browser'}).catch(error=>notice(error.message||'无法打开 Spotify 官方播放器'));});
-    const view=root.ownerDocument.defaultView;if(typeof view.ResizeObserver==='function'){webObserver=new view.ResizeObserver(scheduleWebPlayer);webObserver.observe($('.music-spotify-web-surface'));}on(view,'resize',scheduleWebPlayer);
     render();
-    return {activate(){if(state.disposed)return;state.active=true;visit++;deckLoaded=false;clearModes();scheduleDay();playlistsScroll?.activate();covers?.activate();cards?.activate();return home();},deactivate(){state.active=false;hideWebPlayer();visit++;deckLoaded=false;clearDay();++generation;homeRequest=null;playlistsScroll?.deactivate();covers?.deactivate();cards?.deactivate();},setObscured(value){state.obscured=!!value;syncWebPlayer();if(state.obscured){cards?.deactivate();covers?.deactivate();playlistsScroll?.deactivate();}else if(state.active&&!state.webPlayer){cards?.activate();covers?.activate();playlistsScroll?.activate();}},providerChanged(){hideWebPlayer();state.webPlayer=false;state.webPath='/';visit++;deckLoaded=false;clearModes();state.songs=[];state.playlists=[];state.homePlaylists=[];state.recent=[];state.cards=[];state.seedId=null;state.discoveryModes=[];render();return home({force:true});},refresh:()=>{visit++;deckLoaded=false;clearModes();return home({force:true});},updateListening,setSong(song){const next=song?.id||null;if(next===state.seedId)return;state.seedId=next;for(const mode of ['heart','similar']){modeViews.delete(mode);for(const key of modeResults.keys())if(key.startsWith(mode+':'))modeResults.delete(key);}if(state.active&&!state.webPlayer)previewModes(visit,['heart','similar']);},addRecent(song){if(!song?.id||state.disposed)return;state.recent=[song,...state.recent.filter(item=>String(item.id)!==String(song.id))].slice(0,20);},getState:()=>({provider:state.provider||'netease',webPlayer:state.webPlayer,webPath:state.webPath,query:state.query,songs:state.songs.length,playlists:state.playlists.length,recent:state.recent.length,mode:state.mode,modePreviews:[...modeViews].map(([mode,value])=>({mode,status:value.status,songId:value.first?.id||null})),active:state.active,loading:state.loading,cards:cards?.getState?.()||null}),dispose(){if(state.disposed)return;hideWebPlayer();webObserver?.disconnect();root.closest('.music-view')?.classList.remove('has-spotify-web-player');state.disposed=true;clearModes();clearDay();++generation;playlistsScroll?.dispose();covers?.dispose();cards?.dispose();listeners.splice(0).forEach(remove=>remove());root.replaceChildren();searchRoot.replaceChildren();}};
+    return {activate(){if(state.disposed)return;state.active=true;visit++;deckLoaded=false;clearModes();scheduleDay();playlistsScroll?.activate();covers?.activate();cards?.activate();return home();},deactivate(){state.active=false;visit++;deckLoaded=false;clearDay();++generation;homeRequest=null;playlistsScroll?.deactivate();covers?.deactivate();cards?.deactivate();},setObscured(value){state.obscured=!!value;if(state.obscured){cards?.deactivate();covers?.deactivate();playlistsScroll?.deactivate();}else if(state.active){cards?.activate();covers?.activate();playlistsScroll?.activate();}},providerChanged(){visit++;deckLoaded=false;clearModes();state.songs=[];state.playlists=[];state.homePlaylists=[];state.recent=[];state.cards=[];state.seedId=null;state.discoveryModes=[];render();return home({force:true});},refresh:()=>{visit++;deckLoaded=false;clearModes();return home({force:true});},updateListening,setSong(song){const next=song?.id||null;if(next===state.seedId)return;state.seedId=next;for(const mode of ['heart','similar']){modeViews.delete(mode);for(const key of modeResults.keys())if(key.startsWith(mode+':'))modeResults.delete(key);}if(state.active)previewModes(visit,['heart','similar']);},addRecent(song){if(!song?.id||state.disposed)return;state.recent=[song,...state.recent.filter(item=>String(item.id)!==String(song.id))].slice(0,20);},getState:()=>({provider:state.provider||'netease',query:state.query,songs:state.songs.length,playlists:state.playlists.length,recent:state.recent.length,mode:state.mode,modePreviews:[...modeViews].map(([mode,value])=>({mode,status:value.status,songId:value.first?.id||null})),active:state.active,loading:state.loading,cards:cards?.getState?.()||null}),dispose(){if(state.disposed)return;state.disposed=true;clearModes();clearDay();++generation;playlistsScroll?.dispose();covers?.dispose();cards?.dispose();listeners.splice(0).forEach(remove=>remove());root.replaceChildren();searchRoot.replaceChildren();}};
   }
   return {create};
 });

@@ -8,4 +8,3 @@ The provider adaptations in this directory derive from MineRadio 2.2.0 by XxHube
 
 The Agent Pulse adapters inject a bounded metadata transport and own account session, use qualified provider IDs, cancel stale login generations, preserve source-provided restrictions, report delivered quality separately from requested quality, and expose public metadata through the application bridge. The original unbounded Kugou playlist enumeration branch is removed. Authentication values stay in main-process/session storage and are never part of renderer IPC. Audio is streamed by the existing no-store opaque protocol.
 
-Spotify and Apple official-web sessions have separate origins and lifecycle handling. Their primary-player developer authorization requirements remain separate from website authentication.

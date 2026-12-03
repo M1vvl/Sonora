@@ -127,3 +127,19 @@ test('concurrent FLAC range requests share initialization and retain the three-r
   assert.equal(upstream.calls.filter(row=>row.start===0&&row.end===8191).length,1);
   stream.dispose();
 });
+
+test('a transient FLAC metadata failure can recover on the same stream token',async()=>{
+  const {original,expected}=fixture(),upstream=server(original);
+  let fails=true;
+  const stream=createMusicStream({fetchImpl:(...args)=>{
+    if(fails){fails=false;throw new Error('connection reset');}
+    return upstream.fetchImpl(...args);
+  }});
+  try{
+    const url=stream.prepare('https://m803.music.126.net/owned.flac');
+    assert.equal((await stream.handle(new Request(url))).status,502);
+    const next=await stream.handle(new Request(url));
+    assert.equal(next.status,200);
+    assert.deepEqual(Buffer.from(await next.arrayBuffer()),expected);
+  }finally{stream.dispose();}
+});

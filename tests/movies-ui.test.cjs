@@ -94,3 +94,19 @@ test('movie history accepts string identities and disposes its shared lifecycle 
     f.ui.deactivate();await settle();assert(f.calls.some(call=>call.action==='cancel'));f.ui.dispose();assert(f.unsubscribed());assert.equal(f.root.children.length,0);
   }finally{f.close();}
 });
+
+test('full viewing history opens beyond the home preview and resumes an older title',async()=>{
+  const rows=Array.from({length:62},(_,i)=>({id:'history:'+i,subject:{...movie,id:'history:'+i},position:i,duration:120}));
+  const f=fixture({history:async()=>({history:rows,revision:9})});
+  try{
+    await f.ui.activate();
+    f.history({history:rows,revision:9});
+    assert.equal(f.root.querySelectorAll('[data-history]').length,5);
+    f.root.querySelector('[data-action=history-all]').click();await settle();
+    assert.equal(f.root.querySelectorAll('[data-history]').length,48);
+    f.root.querySelector('[data-action=history-more]').click();await settle();
+    assert.equal(f.root.querySelectorAll('[data-history]').length,62);
+    f.root.querySelector('[data-history="history:61"]').click();await settle();
+    assert.equal(f.calls.find(call=>call.action==='continue').payload.id,'history:61');
+  }finally{f.close();}
+});

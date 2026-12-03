@@ -14,6 +14,7 @@ test('account storage changes only on restart and migrates encrypted data plus o
     await fs.writeFile(path.join(profile, 'music/music-auth.json'), '{"encrypted":"synthetic-cipher"}');
     await fs.mkdir(path.join(profile, 'Partitions/agent-pulse-qq-official/Network'), {recursive: true});
     await fs.writeFile(path.join(profile, 'Partitions/agent-pulse-qq-official/Network/Cookies'), 'synthetic-protected-cookie');
+    await fs.writeFile(path.join(profile,'music','retired-auth.json'),'synthetic');
     const location = createAccountLocation(profile);
     await location.initialize();
     const selected = await location.select(path.join(root, 'private'), path.join(root, 'application'));
@@ -24,6 +25,7 @@ test('account storage changes only on restart and migrates encrypted data plus o
     assert.equal(status.error, '');
     assert.equal(status.restartRequired, false);
     assert.equal(status.directory, selected.pendingDirectory);
+    await assert.rejects(fs.access(path.join(restarted.musicDirectory(), 'retired-auth.json')), {code:'ENOENT'});
     assert.equal(await fs.readFile(path.join(restarted.musicDirectory(), 'music-auth.json'), 'utf8'), '{"encrypted":"synthetic-cipher"}');
     assert.equal(await fs.readFile(path.join(status.directory, 'sessions/qq/Network/Cookies'), 'utf8'), 'synthetic-protected-cookie');
     assert.equal(await fs.readFile(path.join(profile, 'music/music-auth.json'), 'utf8'), '{"encrypted":"synthetic-cipher"}');

@@ -8,7 +8,7 @@
   'use strict';
   const PRESETS = Object.freeze([
     {id: 'cover', label: 'Emily 专辑封面', description: '封面粒子 · 立体浮雕'},
-    {id: 'topography', label: '音域回响 · 原版', description: '原版地形 · 浮空方块 · 星尘'}
+    {id: 'latent', label: '隐现', description: '封面取色 · 点阵流体'}
   ]);
   function create({canvas, audio, onNotice = () => {}, onLyricsState = () => {}} = {}) {
     if (!canvas?.ownerDocument) throw new TypeError('Visual engine needs a canvas');
@@ -29,6 +29,7 @@
     const orbit = {yaw: 0, pitch: 0, rotating: false};
     let shelf = {open: false, detail: false};
     const empty = {bins: new Uint8Array(1024), bass: 0, mid: 0, treble: 0, energy: 0, rms: 0};
+    let backdrop=null, backdropRoot=null;
     function nativeLyrics(value) {
       value = !!value;
       if (value === native) return;
@@ -41,6 +42,7 @@
       pending = null;
     }
     function releaseSource() {
+      backdrop?.dispose();backdrop=null;backdropRoot?.remove();backdropRoot=null;
       if (readyTimer !== null) view.clearTimeout(readyTimer);
       readyTimer = null;
       if (source) {post({type: 'pulse-preset-dispose'}); source.remove();}
@@ -74,6 +76,20 @@
     }
     function draw(stamp = view.performance.now()) {
       if (!active || disposed || document.hidden) return;
+      if(settings.preset==='latent'){
+        if(!backdropRoot && !failed){
+          const layer=document.createElement('div');
+          layer.className='folia-background folia-shell';
+          canvas.after(layer);backdropRoot=layer;
+          view.PulseImmersiveProjection.load(document).then(mod=>{
+            if(backdropRoot!==layer)return;
+            backdrop=mod.mountBackground(layer);draw();
+          }).catch(()=>{if(backdropRoot===layer)sourceFailure();});
+        }
+        // The selected live stage uses Folia playback motion, including its slower pause speed.
+        backdrop?.frame(coverURL,!!audio?.paused,false,analysis?.sample(stamp)||empty);
+        canvas.hidden=true;return;
+      }
       ensureSource();
       if (!ready || !source) return;
       const signal = analysis?.sample(stamp) || empty;
@@ -150,6 +166,7 @@
       update(value) {
         const requested = value?.preset ?? settings.preset;
         const preset = PRESETS.some(item => item.id === requested) ? requested : 'cover';
+        if(settings.preset!==preset){releaseSource();failed=false;}
         settings = {...settings, ...value, preset};
         settingsRevision++;
         resume();
@@ -163,10 +180,6 @@
       },
       setLyricPosition(value) {position = Math.max(0, Number(value) || 0); if (active && audio?.paused) draw();},
       setShelf(value) {shelf = {open: value?.open === true, detail: value?.detail === true}; if (active) draw();},
-      ripple(x, y, strength) {
-        if (!active || settings.preset !== 'topography') return;
-        post({type: 'pulse-preset-ripple', x, y, strength});
-      },
       setOrbit(yaw, pitch, rotating = false) {
         orbit.yaw = Number.isFinite(yaw) ? yaw : 0;
         orbit.pitch = Math.max(-Math.PI * .45, Math.min(Math.PI * .45, Number(pitch) || 0));
@@ -180,12 +193,12 @@
       },
       setCover(value) {coverURL = typeof value === 'string' ? value : ''; if (active) draw();},
       getPresetPreview(preset = 'cover') {
-        const name = preset === 'topography' ? 'topography' : 'cover';
+        const name=preset==='latent'?'latent':'cover';
         return new URL('../../assets/music/presets/' + name + '.png', scriptURL || document.baseURI).href;
       },
       getState() {return {active, pendingFrame: pending !== null, sourceReady: ready, sourcePresented: presented,
         sourceKind: settings.preset, preset: settings.preset, backend: source ? 'mineradio-source-webgl' : 'unavailable',
-        threeDimensional: !!source, nativeLyrics: native, sourceMetrics: {...metrics}, orbit: {...orbit},
+        threeDimensional: !!source || !!backdropRoot, nativeLyrics: native, sourceMetrics: {...metrics}, orbit: {...orbit},
         canvasWidth: canvas.width, canvasHeight: canvas.height, drawCalls: draws,
         analyser: !!analysis?.getState().available, bins: 1024};},
       dispose() {

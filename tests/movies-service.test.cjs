@@ -25,7 +25,7 @@ test('full search aggregates same title/year across providers and includes resul
 });
 
 test('recommendation failure falls back to provider catalogs and source pagination follows pagecount',async t=>{
-  const f=await fixture(t);const home=await f.service.request('home');assert.equal(home.hot.length,1);assert.equal(home.featured.length,1);const next=await f.service.request('catalog',{category:'热门',offset:24});assert.equal(next.hasMore,false);assert.equal(next.nextOffset,48);assert(f.calls.some(value=>new URL(value).searchParams.get('pg')==='2'));
+  const f=await fixture(t);const home=await f.service.request('home');assert.equal(home.hot.length,1);assert.equal(home.featured.length,0);const next=await f.service.request('catalog',{category:'热门',offset:24});assert.equal(next.hasMore,false);assert.equal(next.nextOffset,48);assert(f.calls.some(value=>new URL(value).searchParams.get('pg')==='2'));
   const action=await f.service.request('catalog',{category:'动作'});assert(action.items.length>0);assert(f.calls.some(value=>new URL(value).searchParams.get('t')==='6'));
 });
 

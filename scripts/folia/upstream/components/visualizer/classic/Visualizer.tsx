@@ -1,12 +1,12 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-
+import { useTranslation } from 'react-i18next';
 import { DEFAULT_CLASSIC_TUNING, AudioBands, type ClassicTuning } from '../../../types';
 import { getLineRenderEndTime } from '../../../utils/lyrics/renderHints';
 import { resolveLyricTextDirection } from '../../../utils/lyrics/textDirection';
 import { useVisualizerRuntime } from '../runtime';
 import { type VisualizerSharedProps } from '../definition';
-
+import VisualizerShell from '../VisualizerShell';
 import VisualizerSubtitleOverlay from '../VisualizerSubtitleOverlay';
 import { resolveSubtitleFontSizes } from '../subtitleFontSizes';
 import { buildPostLyricLayoutUnits, buildDisplayWordsFromLayoutUnits } from '../../../utils/lyrics/cjkSemanticLayout';
@@ -90,7 +90,7 @@ const Visualizer: React.FC<VisualizerProps> = (props) => {
         subtitleOverlayLayout,
         classicTuning,
     } = props;
-
+    const { t } = useTranslation();
     const resolvedClassicTuning = useMemo(() => resolveClassicTuning(classicTuning), [classicTuning]);
     const {
         activeLine,
@@ -341,7 +341,12 @@ const Visualizer: React.FC<VisualizerProps> = (props) => {
     }, [resolvedClassicTuning.breathingFloatMultiplier, theme.animationIntensity]);
 
     return (
-        <>
+        <VisualizerShell
+            theme={theme}
+            audioPower={audioPower}
+            audioBands={audioBands}
+            sharedProps={props}
+        >
             {/* Main Container */}
             <motion.div
                 ref={lyricAreaRef}
@@ -411,7 +416,7 @@ const Visualizer: React.FC<VisualizerProps> = (props) => {
                                 fontSize: emptyFontSize,
                             }}
                         >
-                            {lines.length ? '等待歌词' : '暂无歌词'}
+                            {t('ui.waitingForMusic')}
                         </motion.div>
                     )}
                 </AnimatePresence>
@@ -434,7 +439,7 @@ const Visualizer: React.FC<VisualizerProps> = (props) => {
                 hideTranslationSubtitle={hideTranslationSubtitle}
                 subtitleOverlayLayout={subtitleOverlayLayout}
             />
-        </>
+        </VisualizerShell>
     );
 };
 

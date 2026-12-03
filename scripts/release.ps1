@@ -23,8 +23,6 @@ function Get-ReleaseSHA256([string]$file) {
 function Stop-InstalledApp([string]$directory) {
   $directory = Assert-ReleasePath $directory
   $entrypoints = @((Join-Path $directory 'Sonara.exe'),(Join-Path $directory 'Agent Pulse.exe'))
-  $audio = Join-Path $directory 'resources\native\audio\AgentPulse.AudioProbe.exe'
-  $media = Join-Path $directory 'resources\native\media\AgentPulse.MediaProbe.exe'
   $player = Join-Path $directory 'resources\native\player\AgentPulse.Player.exe'
   # Newer installations can flush their current queue/time before replacement.
   # Older builds do not recognize the fixed command, so do not launch it there.
@@ -44,12 +42,12 @@ function Stop-InstalledApp([string]$directory) {
   # A child or a second shortcut launch can appear after the initial snapshot.
   # Recheck twice, matching only this installation's exact executable paths.
   for ($pass = 0; $pass -lt 3; $pass++) {
-    $owned = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -in $entrypoints -or $_.ExecutablePath -eq $audio -or $_.ExecutablePath -eq $media -or $_.ExecutablePath -eq $player })
+    $owned = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -in $entrypoints -or $_.ExecutablePath -eq $player })
     if ($owned.Count -eq 0) { return }
     foreach ($process in $owned) { Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue }
     foreach ($process in $owned) { Wait-Process -Id $process.ProcessId -Timeout 5 -ErrorAction SilentlyContinue }
   }
-  $remaining = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -in $entrypoints -or $_.ExecutablePath -eq $audio -or $_.ExecutablePath -eq $media -or $_.ExecutablePath -eq $player })
+  $remaining = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -in $entrypoints -or $_.ExecutablePath -eq $player })
   if ($remaining.Count -gt 0) { throw "Owned application processes did not stop: $($remaining.ProcessId -join ', ')" }
 }
 function Test-SharingViolation([System.Exception]$errorValue) {
@@ -105,10 +103,8 @@ $launched = $false
 $shortcutMigration = $null
 $loginChanges = @()
 $previousSmokeOutput = $env:PULSE_SMOKE_OUTPUT
-$previousMediaSample = $env:PULSE_MEDIA_SAMPLE
 $previousRunAsNode = $env:ELECTRON_RUN_AS_NODE
 $previousCompression = $env:ELECTRON_BUILDER_COMPRESSION_LEVEL
-$previousIncludeMedia = $env:PULSE_INCLUDE_MEDIA_CHECKS
 try {
   $lock = [System.IO.File]::Open((Join-Path $releaseRoot '.release.lock'), [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
   $existing = @(Get-ChildItem -LiteralPath $releaseRoot -File | Where-Object Name -Match '^(?:Sonara|Agent-Pulse)-(\d+\.\d+\.\d+)-Windows\.exe$')
@@ -141,23 +137,10 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Packaged music code audit failed; installed app was not replaced.' }
     & node (Join-Path $projectRoot 'scripts\check-music-auth-restart.cjs') --root (Join-Path $stageInstall 'resources\app.asar') --output (Join-Path $out 'music-auth-restart')
     if ($LASTEXITCODE -ne 0) { throw 'Packaged encrypted login restart checks failed; installed app was not replaced.' }
-    $skippedSmokeChecks = @('monitor','island-visual-review','music-visual-review','anime','movies','video-player')
+    $skippedSmokeChecks = @('monitor','music-visual-review','anime','movies','video-player')
   } else {
-  $audioExe = Join-Path $stageInstall 'resources\native\audio\AgentPulse.AudioProbe.exe'
-  $mediaExe = Join-Path $stageInstall 'resources\native\media\AgentPulse.MediaProbe.exe'
-  & $audioExe --self-test
-  if ($LASTEXITCODE -ne 0) { throw 'Packaged audio self-test failed.' }
   $out = Join-Path $projectRoot "artifacts\v$version-packaged"
   New-Item -ItemType Directory -Path $out -Force | Out-Null
-  $rawMedia = @(& $mediaExe --probe-duration 2)
-  if ($LASTEXITCODE -ne 0) { throw 'Packaged media component failed.' }
-  $sample = @($rawMedia | ForEach-Object { try { $_ | ConvertFrom-Json } catch {} } | Where-Object available -eq $true | Select-Object -Last 1)
-  $env:PULSE_MEDIA_SAMPLE = $null
-  if ($sample.Count -gt 0) {
-    $env:PULSE_MEDIA_SAMPLE = Join-Path $out 'media-sample.json'
-    [System.IO.File]::WriteAllText($env:PULSE_MEDIA_SAMPLE, ($sample[0] | ConvertTo-Json -Depth 5 -Compress), [System.Text.UTF8Encoding]::new($false))
-  }
-  $env:PULSE_INCLUDE_MEDIA_CHECKS = if ($IncludeMediaFeatureChecks) { '1' } else { $null }
   $env:PULSE_SMOKE_OUTPUT = $out
   $env:ELECTRON_RUN_AS_NODE = $null
   $reportPath = Join-Path $out 'smoke-report.json'
@@ -239,8 +222,6 @@ try {
   & node (Join-Path $projectRoot 'scripts\check-movie-motion.cjs') --root (Join-Path $stageInstall 'resources\app.asar') --output (Join-Path $out 'movie-motion')
   if ($LASTEXITCODE -ne 0) { throw 'Packaged movie gesture checks failed; installed app was not replaced.' }
   }
-  & node (Join-Path $projectRoot 'scripts\check-island-recovery.cjs') --root (Join-Path $stageInstall 'resources\app.asar') --output (Join-Path $out 'island-recovery')
-  if ($LASTEXITCODE -ne 0) { throw 'Packaged island recovery checks failed; installed app was not replaced.' }
   & node (Join-Path $projectRoot 'scripts\check-scope-runtime.cjs') --root (Join-Path $stageInstall 'resources\app.asar') --output (Join-Path $out 'scope-runtime')
   if ($LASTEXITCODE -ne 0) { throw 'Packaged Electron SQLite/scope checks failed; installed app was not replaced.' }
   & node (Join-Path $projectRoot 'scripts\check-music-code-package.cjs') --root (Join-Path $stageInstall 'resources\app.asar') --report (Join-Path $out 'music-code-check.json')
@@ -260,17 +241,10 @@ try {
   if (Test-Path -LiteralPath $installed) { Copy-Installation $installed $backup; $backupReady = $true }
   $replacementStarted = $true
   Copy-Installation $stageInstall $installed
-  $expectedIsland = $true
-  $settingsFile = Join-Path $env:APPDATA 'Agent Pulse\settings.json'
-  if (Test-Path -LiteralPath $settingsFile) {
-    $savedSettings = Get-Content -LiteralPath $settingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($savedSettings.islandEnabled -is [bool]) { $expectedIsland = $savedSettings.islandEnabled }
-  }
   $proofPath = Assert-ReleasePath (Join-Path $installed 'resources\runtime-proof.json')
   if (Test-Path -LiteralPath $proofPath) { Remove-Item -LiteralPath $proofPath -Force }
   $startupAt = Get-Date
-  $startupArguments = if ($MusicCodeOnly) { @('--island-only') } else { @('--island-only','--runtime-check') }
-  $running = Start-Process -FilePath $installedExe -ArgumentList $startupArguments -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $out 'startup.stdout.log') -RedirectStandardError (Join-Path $out 'startup.stderr.log') -PassThru
+  $running = Start-Process -FilePath $installedExe -ArgumentList '--runtime-check' -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $out 'startup.stdout.log') -RedirectStandardError (Join-Path $out 'startup.stderr.log') -PassThru
   $startupProcessHandle = $running.Handle
   if ($running.WaitForExit(5000)) {
     $running.Refresh()
@@ -286,13 +260,13 @@ try {
   $productVersion = (Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion
   if ([version]$productVersion -ne [version]"$version.0") { throw "Installed executable version mismatch: $productVersion" }
   # This one-shot check records only DOM presence, alpha counts and geometry;
-  # it does not save a screenshot or send mouse input. Disabled islands stay off.
-  if ($expectedIsland -and -not $MusicCodeOnly) {
+  # it does not save a screenshot or send mouse input.
+  if (-not $MusicCodeOnly) {
     for ($attempt = 0; $attempt -lt 30 -and -not (Test-Path -LiteralPath $proofPath); $attempt++) { Start-Sleep -Milliseconds 500 }
-    if (-not (Test-Path -LiteralPath $proofPath)) { throw 'Installed island did not produce a startup proof; keeping the previous release available.' }
+    if (-not (Test-Path -LiteralPath $proofPath)) { throw 'Installed dashboard did not produce a startup proof; keeping the previous release available.' }
     $proof = Get-Content -LiteralPath $proofPath -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($proof.version -ne "$version" -or $proof.pid -ne $running.Id -or -not $proof.islandVisible -or -not $proof.islandMounted -or $proof.paintedPixels -lt 100 -or (Get-Item -LiteralPath $proofPath).LastWriteTime -lt $startupAt.AddSeconds(-1)) { throw 'Installed island startup proof failed; restoring the previous installation.' }
-    Copy-Item -LiteralPath $proofPath -Destination (Join-Path $out 'installed-island-proof.json') -Force
+    if ($proof.version -ne "$version" -or $proof.pid -ne $running.Id -or -not $proof.dashboardVisible -or -not $proof.dashboardMounted -or $proof.paintedPixels -lt 100 -or (Get-Item -LiteralPath $proofPath).LastWriteTime -lt $startupAt.AddSeconds(-1)) { throw 'Installed dashboard startup proof failed; restoring the previous installation.' }
+    Copy-Item -LiteralPath $proofPath -Destination (Join-Path $out 'installed-dashboard-proof.json') -Force
   }
   Copy-Item -LiteralPath $portable -Destination (Assert-ReleasePath (Join-Path $releaseRoot $name)) -Force
   $shortcutMigration = Update-SonaraShortcuts -OldExecutable $legacyExe -NewExecutable $installedExe -BackupDirectory (Join-Path $stage 'shortcut-backup') -Candidates (Get-SonaraShortcutCandidates)
@@ -319,9 +293,9 @@ try {
       if ($shortcutMigration) { Restore-SonaraShortcuts -Changes $shortcutMigration.Changes }
       Restore-SonaraLoginItems -Changes $loginChanges
       # Start only after every backup file was successfully restored.
-      Start-Process -FilePath $previousLaunchExe -ArgumentList '--island-only' -WorkingDirectory $projectRoot -WindowStyle Hidden
+      Start-Process -FilePath $previousLaunchExe -WorkingDirectory $projectRoot -WindowStyle Hidden
     } elseif (-not $launched -and -not $replacementStarted -and $oldStopped -and (Test-Path -LiteralPath $previousLaunchExe)) {
-      Start-Process -FilePath $previousLaunchExe -ArgumentList '--island-only' -WorkingDirectory $projectRoot -WindowStyle Hidden
+      Start-Process -FilePath $previousLaunchExe -WorkingDirectory $projectRoot -WindowStyle Hidden
     }
   } catch {
     throw "Release failed: $($releaseFailure.Exception.Message) Rollback also failed: $($_.Exception.Message). The incomplete installation was not started. Backup remains at $backup"
@@ -329,9 +303,7 @@ try {
   throw $releaseFailure
 } finally {
   $env:PULSE_SMOKE_OUTPUT = $previousSmokeOutput
-  $env:PULSE_MEDIA_SAMPLE = $previousMediaSample
   $env:ELECTRON_RUN_AS_NODE = $previousRunAsNode
   $env:ELECTRON_BUILDER_COMPRESSION_LEVEL = $previousCompression
-  $env:PULSE_INCLUDE_MEDIA_CHECKS = $previousIncludeMedia
   if ($lock) { $lock.Dispose() }
 }

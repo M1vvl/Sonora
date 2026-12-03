@@ -23,7 +23,7 @@ function coveredResource(source){
 test('the portable build includes native engines, algorithms, data defaults and upstream license files',()=>{
   for(const source of ['src/**/*','ui/**/*','config/**/*','assets/**/*'])assert(pkg.build.files.includes(source),`Missing packed application tree ${source}`);
   for(const file of ['src/anime/default-rules.json','src/movies/default-sources.cjs'])assert(fs.statSync(path.join(root,file)).isFile());
-  const resources=['native/audio/bin/AgentPulse.AudioProbe.exe','native/media/bin/AgentPulse.MediaProbe.exe','native/player/bin/AgentPulse.Player.exe','native/player/resources/libmpv-2.dll','native/ech/ech_http.dll','assets/licenses/LibreTV-AGPL-3.0.txt','assets/licenses/Kazumi-GPL-3.0.txt','assets/licenses/Anime4K-MIT.txt'];
+  const resources=['native/player/bin/AgentPulse.Player.exe','native/player/resources/libmpv-2.dll','native/ech/ech_http.dll','assets/licenses/LibreTV-AGPL-3.0.txt','assets/licenses/Kazumi-GPL-3.0.txt','assets/licenses/Anime4K-MIT.txt'];
   for(const source of resources){assert(fs.statSync(path.join(root,source)).size>0,`Missing runtime ${source}`);assert(coveredResource(source),`Runtime resource not copied into portable ${source}`);}
   const shaders=fs.readdirSync(path.join(root,'native/player/resources/shaders')).filter(name=>name.endsWith('.glsl'));assert(shaders.length>=12);for(const target of ['1080p','1440p','2160p'])assert(shaders.includes('AgentPulse_Output_'+target+'.glsl'));for(const shader of shaders)assert(coveredResource('native/player/resources/shaders/'+shader));
   assert(pkg.build.extraResources.some(entry=>entry.to==='corresponding-source.zip'));

@@ -365,20 +365,20 @@ function qishuiConvertLyric(value) {
     const lineStart = Math.max(0, Number(timed[1]) || 0);
     const lineDuration = Math.max(0, Number(timed[2]) || 0);
     const body = timed[3] || '';
-    const wordPattern = /([<(])(\d+),(\d+),(\d+)[>)]([^<(]*)/g;
-    let wordMatch;
-    let text = '';
+    const wordPattern = /(?:<(\d+),(\d+),(\d+)>|\((\d+),(\d+),(\d+)\))/g;
+    const tokens = [...body.matchAll(wordPattern)];
+    let text = body.slice(0,tokens[0]?.index);
     let yrcBody = '';
-    while ((wordMatch = wordPattern.exec(body))) {
-      const rawStart = Math.max(0, Number(wordMatch[2]) || 0);
-      const wordDuration = Math.max(0, Number(wordMatch[3]) || 0);
-      const wordText = String(wordMatch[5] || '');
+    for(const [index,token] of tokens.entries()){
+      const relative = token[1] !== undefined;
+      const rawStart = Number(relative ? token[1] : token[4]);
+      const wordDuration = Number(relative ? token[2] : token[5]);
+      const wordText = body.slice(token.index+token[0].length,tokens[index+1]?.index);
       if (!wordText) continue;
-      const absoluteStart = wordMatch[1] === '<'
-        ? lineStart + rawStart
-        : (rawStart >= Math.max(0, lineStart - 500) ? rawStart : lineStart + rawStart);
+      const absoluteStart = relative || rawStart < Math.max(0,lineStart-500)
+        ? lineStart+rawStart : rawStart;
       text += wordText;
-      yrcBody += '(' + absoluteStart + ',' + wordDuration + ',' + (Number(wordMatch[4]) || 0) + ')' + wordText;
+      yrcBody += '(' + absoluteStart + ',' + wordDuration + ',' + (Number(relative ? token[3] : token[6]) || 0) + ')' + wordText;
     }
     if (!text) text = body.replace(/[<(]\d+,\d+,\d+[>)]/g, '');
     text = text.replace(/\s+/g, ' ').trim();

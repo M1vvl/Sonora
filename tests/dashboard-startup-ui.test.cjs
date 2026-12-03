@@ -15,12 +15,11 @@ async function fixture(t,{settingsError,settingsPending=false,createError,activa
   let finishSettings;
   const controller={activate(){calls.activated++;if(synchronousActivationError)throw new Error(synchronousActivationError);if(activateError)return Promise.reject(new Error(activateError));return activationPending?never():Promise.resolve();},deactivate(){},background(){calls.background++;},dispose(){calls.disposed++;}};
   window.pulse={
-    getSettings:async()=>{if(settingsError)throw new Error(settingsError);const value={interfaceTheme:'klein-blue',dashboardGlass:true};return settingsPending?new Promise(resolve=>{finishSettings=()=>resolve(value);}):value;},
+    getSettings:async()=>{if(settingsError)throw new Error(settingsError);const value={interfaceTheme:'klein-blue',launchAtLogin:true};return settingsPending?new Promise(resolve=>{finishSettings=()=>resolve(value);}):value;},
     dashboardReady:async()=>{calls.ready++;},animeRequest:async()=>{},moviesRequest:async()=>{},musicRequest:async()=>{},
     onSettings:listener=>{listeners.settings=listener;},onDashboardVisibility:listener=>{listeners.visibility=listener;},
-    onDashboardShape(){},onDashboardMaterial(){},onAnimeHistory(){},onMoviesHistory(){},onMusicStatus(){}
+    onDashboardShape:listener=>{listeners.shape=listener;},onAnimeHistory(){},onMoviesHistory(){},onMusicStatus(){}
   };
-  window.PulseDashboardMaterial={create:()=>({update(){},setShape(){},setDiagnostics(){},dispose(){}})};
   window.PulseThemes={normalize:value=>value||'original',apply:(element,value)=>{element.dataset.interfaceTheme=value;},mount:()=>({setValue(){}})};
   const create=()=>{calls.created++;if(createError)throw new Error(createError);return controller;};
   window.PulseMusicUI=window.PulseAnimeUI={create};
@@ -51,6 +50,10 @@ test('new windows open music with the four remaining tabs',async t=>{
   assert.deepEqual([...f.document.querySelectorAll('[data-view]')].map(button=>button.dataset.view), ['anime','movies','music','settings']);
   assert.equal(f.document.getElementById('nav-music').classList.contains('active'),true);
   assert.equal(f.calls.ready,1);
+  f.listeners.shape({radiusDIP:0});
+  assert.equal(f.document.documentElement.dataset.dashboardSquare,'true');
+  f.listeners.shape({radiusDIP:24});
+  assert.equal(f.document.documentElement.dataset.dashboardSquare,'false');
 });
 
 test('hiding and showing the live music page retains its controller and does not rerun startup',async t=>{
@@ -95,9 +98,9 @@ test('settings save and failure feedback work after removing the page status and
  const f=await fixture(t),patches=[];
  f.window.pulse.saveSettings=async patch=>{patches.push(patch);return {settings:patch};};
  f.document.getElementById('nav-settings').click();
- const toggle=f.document.getElementById('setting-music');toggle.checked=false;toggle.dispatchEvent(new f.window.Event('change'));
- await settle();assert.deepEqual(JSON.parse(JSON.stringify(patches)),[{musicReactive:false}]);
- assert.equal(f.window.dashboardTest.getState().settings.musicReactive,false);assert.equal(toggle.checked,false);
+ const toggle=f.document.getElementById('setting-autostart');toggle.checked=false;toggle.dispatchEvent(new f.window.Event('change'));
+ await settle();assert.deepEqual(JSON.parse(JSON.stringify(patches)),[{launchAtLogin:false}]);
+ assert.equal(f.window.dashboardTest.getState().settings.launchAtLogin,false);assert.equal(toggle.checked,false);
  f.window.pulse.saveSettings=async()=>{throw new Error('write unavailable');};
  toggle.checked=true;toggle.dispatchEvent(new f.window.Event('change'));await settle();
  assert.match(f.document.getElementById('toast').textContent,/write unavailable/);

@@ -48,32 +48,6 @@ function fixture({saved = 'netease', platform, netease} = {}) {
   return {workspace, neteaseCalls, platformCalls, changes, preferences: () => preferences};
 }
 
-test('verified Spotify web accounts select the official workspace without OAuth catalog requests', async t => {
-  const calls = [], profile = {userId: 'owned', nickname: 'Listener', avatarURL: 'https://i.scdn.co/avatar'};
-  let preferences = {activeProvider: 'netease'};
-  const workspace = createProviderWorkspace({
-    requestNetease: async (action, value) => {assert.equal(action, 'preferences');preferences = {...preferences, ...value};return {preferences};},
-    requestPlatform: async value => {calls.push(value);throw new Error('No API client needed');},
-    platformStatus: async () => ({webAuthenticated: true, webProfile: profile, apiConnected: false})
-  });t.after(() => workspace.dispose());
-  const selected = await workspace.select({provider: 'spotify'});
-  assert.equal(selected.webPlayer, true);assert.equal(selected.apiConnected, false);assert.equal(preferences.activeProvider, 'spotify');
-  const home = await workspace.request('home');assert.equal(home.provider, 'spotify');assert.equal(home.webPlayer, true);assert.equal(home.profile.nickname, 'Listener');assert.deepEqual(home.playlists, []);assert.equal(calls.length, 0);
-  assert.equal((await workspace.state()).webAuthenticated, true);
-});
-
-test('saved browser cookies alone cannot select the Spotify workspace', async t => {
-  const workspace = createProviderWorkspace({requestNetease: async () => ({preferences: {}}), requestPlatform: async () => ({}), platformStatus: async () => ({sessionSaved: true, webAuthenticated: false})});
-  t.after(() => workspace.dispose());await assert.rejects(workspace.select({provider: 'spotify'}), /登录 Spotify/);
-});
-
-test('genuinely API-authorized Spotify accounts use the Sonara catalog instead of the website surface',async t=>{
- const calls=[],profile={userId:'owned',nickname:'Listener'};
- const workspace=createProviderWorkspace({requestNetease:async()=>({preferences:{}}),platformStatus:async()=>({apiConnected:true,profile,webAuthenticated:true}),requestPlatform:async value=>{calls.push(value);return {songs:[{id:'spotify:1234567890ABCDEFGHIJKL',title:'Song',source:'spotify'}],playlists:[],cards:[]};}});
- t.after(()=>workspace.dispose());const selected=await workspace.select({provider:'spotify'});assert.equal(selected.webPlayer,false);
- const home=await workspace.request('home');assert.notEqual(home.webPlayer,true);assert.equal(home.songs[0].source,'spotify');assert(calls.some(value=>value.action==='home'));
-});
-
 test('active provider survives a new state store and invalid provider input preserves it', t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'sonara-provider-state-'));
   t.after(() => fs.rmSync(directory, {recursive: true, force: true}));

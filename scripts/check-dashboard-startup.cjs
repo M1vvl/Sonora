@@ -45,7 +45,7 @@ async function child() {
   async function waitFor(predicate, label, timeoutMs = 15000) {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
-      if (predicate()) return;
+      if (await predicate()) return;
       await new Promise(resolve => setTimeout(resolve, 25));
     }
     throw new Error('Dashboard startup check timed out: ' + label);
@@ -73,7 +73,7 @@ async function child() {
       reply({cancel: true});
     });
     const settings = require(path.join(root, 'src/settings.cjs')).sanitize({
-      interfaceTheme: 'electric-purple', dashboardGlass: true, dashboardOpacity: .76
+      interfaceTheme: 'electric-purple'
     });
     register('pulse:settings', () => {
       current.settingsReads++;
@@ -94,7 +94,7 @@ async function child() {
       if (action === 'providerState') return {provider: 'netease', profile: null, apiConnected: false};
       if (action === 'visualSettings') return {settings: {}};
       if (action === 'sourceOptions') return {sources: []};
-      if (['nowPlaying', 'deactivate', 'cancelQR', 'stopAudio'].includes(action)) return {ok: true};
+      if (['deactivate', 'cancelQR', 'stopAudio'].includes(action)) return {ok: true};
       throw new Error('Unexpected synthetic music action: ' + action);
     });
     register('pulse:dashboard-ready', () => {
@@ -113,7 +113,7 @@ async function child() {
         webPreferences: {
           preload: path.join(root, 'src/preload.cjs'), contextIsolation: true,
           nodeIntegration: false, sandbox: true, webSecurity: true,
-          spellcheck: false, backgroundThrottling: true
+          spellcheck: false, backgroundThrottling: false
         }
       });
       state.window = window;
@@ -144,6 +144,12 @@ async function child() {
         await waitFor(() => readiness.isReady(), name + ' first renderer handshake');
         check(name + '_actualRendererHandshake', state.handshakes === 1 && state.readyCount === 1);
         check(name + '_neverShown', !window.isVisible());
+        web.send('pulse:dashboard-shape', {radiusDIP: 0});
+        await waitFor(()=>web.executeJavaScript("document.documentElement.dataset.dashboardSquare === 'true'"),name+' square geometry');
+        check(name + '_squareGeometryApplied', true);
+        web.send('pulse:dashboard-shape', {radiusDIP: 24});
+        await waitFor(()=>web.executeJavaScript("document.documentElement.dataset.dashboardSquare === 'false'"),name+' rounded geometry');
+        check(name + '_roundGeometryRestored', true);
         const dom = await web.executeJavaScript(`({
           musicVisible: !document.getElementById('music-view').hidden && !document.querySelector('#nav-overview, #monitor-view'),
           navigationCount: document.querySelectorAll('.rail-navigation button').length,

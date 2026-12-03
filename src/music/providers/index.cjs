@@ -89,9 +89,7 @@ function createProviderAdapter({
 } = {}) {
   if (!["qq", "kugou"].includes(provider))
     throw new Error(
-      provider === "spotify"
-        ? "Spotify 主播放器接入需要本应用 Client ID 与 OAuth 授权配置"
-        : provider === "qishui"
+        provider === "qishui"
           ? "汽水 Passport 扫码需要独立 SDK 与安全验证宿主"
           : "不支持的音乐平台",
     );
@@ -180,7 +178,8 @@ function createProviderAdapter({
             : kugouQualities(info),
       };
     }
-    else if (qq) result = await qq[payload.action](payload);
+    else if (qq) result = await qq[payload.action](payload.action === 'lyrics'
+      ? {...payload,song:{...known.get(String(payload.id)),...payload.song}} : payload);
     else if (payload.action === 'like') result = await favorites.like(payload);
     else {
       const cookie = await getCookie();
@@ -353,6 +352,7 @@ function createProviderAdapter({
           "酷狗歌词暂时不可用",
         );
         result = parseLyrics({
+          krc: { lyric: value.krc },
           lrc: { lyric: value.lyric },
           tlyric: { lyric: value.trans },
         });

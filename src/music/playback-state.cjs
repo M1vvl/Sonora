@@ -7,7 +7,7 @@ function normalize(input={}){
   if(!input||typeof input!=='object'||Array.isArray(input))input={};
   const seen=new Set(),queue=(Array.isArray(input.queue)?input.queue:[]).slice(0,1000).map(song).filter(value=>value&&!seen.has(value.id)&&seen.add(value.id));
   const current=song(input.song),position=current?Math.max(0,Math.min(current.duration||86400,Number(input.position)||0)):0;
-  const value={version:1,queue:[],song:current,position,mode:['sequence','repeat-one','shuffle','repeat-all'].includes(input.mode)?input.mode:'sequence',volume:Math.max(0,Math.min(1,Number.isFinite(input.volume)?input.volume:.7)),muted:input.muted===true};
+  const value={version:1,queue:[],song:current,position,mode:['sequence','repeat-one','shuffle','repeat-all'].includes(input.mode)?input.mode:'sequence',volume:Math.max(0,Math.min(1,Number.isFinite(input.volume)?input.volume:.4)),muted:input.muted===true};
   let bytes=Buffer.byteLength(JSON.stringify(value));for(const item of queue){const cost=Buffer.byteLength(JSON.stringify(item))+(value.queue.length?1:0);if(bytes+cost>MAX_BYTES)break;bytes+=cost;value.queue.push(item);}return value;
 }
 function createPlaybackState(dataDir){const file=dataDir?path.join(dataDir,'music-playback.json'):null;let current=null;

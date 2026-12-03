@@ -8,6 +8,7 @@ const {httpURL,playableURL,parseVod,parsePage,groupItems,apiURL,text}=require('.
 const {createCache}=require('./cache.cjs');
 const {resolveCategoryTypes,categoryPage,categoryHasMore,doubanCategory}=require('./categories.cjs');
 const {createRecommendations}=require('./recommendations.cjs');
+const {regions,tvRegionTypes,matchesRegion,isFilm}=require('./kinds.cjs');
 const CATEGORIES=['主页','热门','电影','电视剧','动作','喜剧','科幻','悬疑','爱情','恐怖','动画','纪录片'];
 const clone=value=>structuredClone(value),abort=()=>Object.assign(new Error('影视请求已取消'),{name:'AbortError'});
 function createMoviesService({dataDir,fetchImpl=globalThis.fetch,onHistoryChange,sources,now=Date.now}={}){
@@ -23,9 +24,9 @@ function createMoviesService({dataDir,fetchImpl=globalThis.fetch,onHistoryChange
       const url=`https://movie.douban.com/j/search_subjects?type=movie&tag=${encodeURIComponent('豆瓣高分')}&sort=rank&page_limit=${limit}&page_start=${offset}`;
       const data=await network.json(url,{headers:{'User-Agent':BROWSER_UA,Referer:'https://movie.douban.com/'}});check(ticket);
       if(!Array.isArray(data.subjects))throw new Error('推荐返回格式错误');
-      const items=data.subjects.slice(0,limit).map(raw=>({id:'douban:'+text(raw.id,100),title:text(raw.title,300),cover:(()=>{try{return httpURL(raw.cover);}catch{return '';}})(),score:Number(raw.rate)||0,tags:['电影'],summary:'',alternatives:[]})).filter(item=>item.title);
-      return {items,nextOffset:offset+data.subjects.length,hasMore:data.subjects.length===limit};
-    }catch(error){if(error.name==='AbortError'||ticket!==generation)throw error;return catalog({category:'电影',offset});}
+      const items=data.subjects.slice(0,limit).filter(raw=>!Number(raw.is_tv)&&raw.type!=='tv').map(raw=>({id:'douban:'+text(raw.id,100),title:text(raw.title,300),cover:(()=>{try{return httpURL(raw.cover);}catch{return '';}})(),score:Number(raw.rate)||0,tags:['电影'],summary:'',alternatives:[]})).filter(item=>item.title);
+      return {items:items.filter(isFilm).map(item=>({...item,filmOnly:true})),nextOffset:offset+data.subjects.length,hasMore:data.subjects.length===limit};
+    }catch(error){if(error.name==='AbortError'||ticket!==generation)throw error;const result=await catalog({category:'电影',offset});return {...result,items:result.items.filter(isFilm).map(item=>({...item,filmOnly:true}))};}
   }});
   const rules=()=>state.data.sources.map(source=>({...source,baseURL:source.url,version:'CMS',...health.get(source.id)}));
   const byId=id=>{const source=state.data.sources.find(entry=>entry.id===id);if(!source)throw new Error('片源不存在或已删除');return source;};
@@ -80,25 +81,26 @@ function createMoviesService({dataDir,fetchImpl=globalThis.fetch,onHistoryChange
       return saveCache(key,{items:entries,latencyMs:Math.max(0,now()-started)});
     });
   }
-  async function searchSource(payload){const source=byId(payload.ruleId),query=text(payload.keyword,120);if(!query||source.enabled===false)return {ruleId:source.id,name:source.name,items:[]};try{const result=await searchOne(source,query,{allPages:true,verify:true});return {ruleId:source.id,name:source.name,latencyMs:result.latencyMs,items:result.items.map(item=>({title:item.title,url:apiURL(source,{ac:'detail',ids:item.vodId})}))};}catch(error){if(error.name==='AbortError')throw error;return {ruleId:source.id,name:source.name,items:[],error:text(error.message,200)};}}
+  async function searchSource(payload){const source=byId(payload.ruleId),query=text(payload.keyword,120);if(!query||source.enabled===false)return {ruleId:source.id,name:source.name,items:[]};try{const result=await searchOne(source,query,{allPages:true,verify:true});return {ruleId:source.id,name:source.name,latencyMs:result.latencyMs,items:result.items.filter(item=>!payload.filmOnly||(isFilm(item)&&item.title.normalize('NFKC')===query.normalize('NFKC'))).map(item=>({title:item.title,url:apiURL(source,{ac:'detail',ids:item.vodId})}))};}catch(error){if(error.name==='AbortError')throw error;return {ruleId:source.id,name:source.name,items:[],error:text(error.message,200)};}}
   async function classes(source,options){const hit=classCache.get(source.id);if(hit)return hit;const data=await network.json(apiURL(source,{ac:'list'}),options),values=Array.isArray(data.class)?data.class.slice(0,200):[];bounded(classCache,source.id,values,24);return values;}
-  async function sourceCatalog(category,offset,limit){
+  async function sourceCatalog(category,offset,limit,region=''){
     let logicalPage=Math.floor(offset/limit)+1,networkRounds=0;
     for(let step=0;step<128;step++){
       const results=await mapSources(source=>context(source,async options=>{
-        const unfiltered=['热门','主页'].includes(category),types=unfiltered?['*']:resolveCategoryTypes(await classes(source,options),category);
+        const unfiltered=['热门','主页'].includes(category),tree=unfiltered?[]:await classes(source,options);
+        const types=unfiltered?['*']:tvRegionTypes(tree,region,resolveCategoryTypes(tree,category));
         if(!types.length)return {items:[],rawCount:0,hasMore:false,eligible:false};
-        const key=source.id+'\n'+category,signature=types.join(','),previous=categoryPaging.get(key);
+        const key=source.id+'\n'+category+region,signature=types.join(','),previous=categoryPaging.get(key);
         const paging=previous?.signature===signature?previous:{signature,counts:new Map()};bounded(categoryPaging,key,paging,288);
         const plan=categoryPage(types,logicalPage),knownCount=paging.counts.get(plan.type);
         if(knownCount!==undefined&&plan.page>knownCount)return {items:[],rawCount:0,hasMore:categoryHasMore(types,paging.counts,logicalPage),eligible:true,requested:false};
         const result=await page(source,{page:plan.page,type:unfiltered?undefined:plan.type},options);paging.counts.set(plan.type,result.pagecount);
         return {...result,eligible:true,requested:true,hasMore:categoryHasMore(types,paging.counts,logicalPage)};
       }));
-      const good=results.filter(result=>!result.error&&result.eligible),all=good.flatMap(result=>result.items||[]);
+      const good=results.filter(result=>!result.error&&result.eligible),all=good.flatMap(result=>result.items||[]).filter(item=>matchesRegion(item,region));
       if(!good.length&&results.every(result=>result.error))throw new Error('当前片源暂时无法连接，请检查网络或在影视设置中测试片源');
       const hasMore=good.some(result=>result.hasMore),rawCount=good.reduce((sum,result)=>sum+(result.rawCount||0),0);
-      if(rawCount||!hasMore){const items=remember(groupItems(all)).map(publicItem);return {items,rawCount,limit,nextOffset:logicalPage*limit,total:null,hasMore,notice:results.some(result=>result.error)?'部分片源暂时不可用，已显示其余来源的条目。':''};}
+      if((region?all.length:rawCount)||!hasMore||(region&&networkRounds>=2)){const items=remember(groupItems(all)).map(publicItem);return {items,rawCount,limit,nextOffset:logicalPage*limit,total:null,hasMore,notice:results.some(result=>result.error)?'部分片源暂时不可用，已显示其余来源的条目。':''};}
       if(good.some(result=>result.requested))networkRounds++;
       if(networkRounds>=3)throw new Error('该分类的部分分组暂未返回条目，请重试加载');
       logicalPage++;
@@ -110,25 +112,27 @@ function createMoviesService({dataDir,fetchImpl=globalThis.fetch,onHistoryChange
     if(query){const key='aggregate:'+query;let result=cached(key);if(!result){const responses=await mapSources(async source=>(await searchOne(source,query,{allPages:true})).items),good=responses.filter(Array.isArray);if(!good.length)throw new Error('当前片源暂时无法连接，请稍后重试');result=saveCache(key,remember(groupItems(good.flat())).map(publicItem));}
       return {items:result.slice(offset,offset+limit),total:result.length,rawCount:Math.min(limit,Math.max(0,result.length-offset)),limit,nextOffset:offset+limit,hasMore:offset+limit<result.length};
     }
-    const key=`catalog:${category}:${offset}`,hit=cached(key);if(hit){remember(hit.items);return hit;}
-    const route=catalogRoutes.get(category),specific=!['主页','热门'].includes(category),ticket=generation;
-    const finish=(origin,result)=>{check(ticket);catalogRoutes.set(category,origin);return saveCache(key,result);};
-    if(route==='cms')return finish('cms',await sourceCatalog(category,offset,limit));
+    const region=category==='电视剧'&&Object.hasOwn(regions,payload.region)?payload.region:'';
+    const routeKey=category+region;
+    const key=`catalog:${routeKey}:${offset}`,hit=cached(key);if(hit){remember(hit.items);return hit;}
+    const route=catalogRoutes.get(routeKey),specific=!['主页','热门'].includes(category),ticket=generation;
+    const finish=(origin,result)=>{check(ticket);catalogRoutes.set(routeKey,origin);return saveCache(key,result);};
+    if(route==='cms')return finish('cms',await sourceCatalog(category,offset,limit,region));
     // Genre recommendations can contain only a tiny stale subset. The CMS tree
     // is the browsable catalog; do not query an empty parent category ID.
     if(specific&&!route){
-      try{const result=await sourceCatalog(category,offset,limit);if(result.rawCount||result.hasMore)return finish('cms',result);}
+      try{const result=await sourceCatalog(category,offset,limit,region);if(result.rawCount||result.hasMore)return finish('cms',result);}
       catch(error){if(error.name==='AbortError')throw error;}
     }
     try{
       const {type,tag}=doubanCategory(category);
-      const url=`https://movie.douban.com/j/search_subjects?type=${type}&tag=${encodeURIComponent(tag)}&sort=recommend&page_limit=${limit}&page_start=${offset}`;
+      const url=`https://movie.douban.com/j/search_subjects?type=${type}&tag=${encodeURIComponent(region?regions[region].tag:tag)}&sort=recommend&page_limit=${limit}&page_start=${offset}`;
       const data=await network.json(url,{headers:{'User-Agent':BROWSER_UA,Referer:'https://movie.douban.com/'}});
       if(!Array.isArray(data.subjects))throw new Error('推荐返回格式错误');
-      const items=data.subjects.slice(0,limit).map(raw=>({id:'douban:'+text(raw.id,100),title:text(raw.title,300),cover:(()=>{try{return httpURL(raw.cover);}catch{return '';}})(),score:Number(raw.rate)||0,tags:[category==='电视剧'?'电视剧':'电影',...(specific?[category]:[])],summary:'',alternatives:[]})).filter(item=>item.title);
-      if(!items.length&&offset===0&&!route){const fallback=await sourceCatalog(category,offset,limit);return finish('cms',fallback);}
+      const items=data.subjects.slice(0,limit).map(raw=>({id:'douban:'+text(raw.id,100),title:text(raw.title,300),cover:(()=>{try{return httpURL(raw.cover);}catch{return '';}})(),score:Number(raw.rate)||0,tags:[category==='电视剧'||Number(raw.is_tv)||raw.type==='tv'?'电视剧':'电影',...(specific?[category]:[])],summary:'',alternatives:[]})).filter(item=>item.title);
+      if(!items.length&&offset===0&&!route){const fallback=await sourceCatalog(category,offset,limit,region);return finish('cms',fallback);}
       remember(items);return finish('douban',{items,rawCount:items.length,limit,nextOffset:offset+items.length,total:null,hasMore:items.length===limit});
-    }catch(error){if(error.name==='AbortError'||route==='douban')throw error;const result=await sourceCatalog(category,offset,limit);return finish('cms',result);}
+    }catch(error){if(error.name==='AbortError'||route==='douban')throw error;const result=await sourceCatalog(category,offset,limit,region);return finish('cms',result);}
   }
   async function episodes(payload){
     const source=byId(payload.ruleId),url=new URL(httpURL(payload.url));if(url.origin!==new URL(source.url).origin||url.pathname.replace(/\/$/,'')!==new URL(source.url).pathname.replace(/\/$/,''))throw new Error('请从当前来源选择影片');
@@ -154,7 +158,7 @@ function createMoviesService({dataDir,fetchImpl=globalThis.fetch,onHistoryChange
     switch(action){
       case 'cancel':cancel();return {canceled:true};
       case 'bootstrap':return {...history.snapshot(),rules:rules(),settings:clone(state.data.settings),categories:[...CATEGORIES],movie:true};
-      case 'home':{const result=await catalog({category:'热门'});return {...result,hot:result.items.slice(0,12),featured:[...result.items].sort((a,b)=>(b.score||0)-(a.score||0)).slice(0,5),...history.snapshot()};}
+      case 'home':{const result=await catalog({category:'热门'});return {...result,hot:result.items.slice(0,12),featured:result.items.filter(item=>isFilm(item)&&item.score>=7.5).map(item=>({...item,filmOnly:true})).sort((a,b)=>(b.score||0)-(a.score||0)).slice(0,5),...history.snapshot()};}
       case 'catalog':return catalog(payload);
       case 'recommendations':return recommendations.request(payload);
       case 'detail':{const item=known.get(String(payload.id))||state.data.history.find(record=>record.id===payload.id)?.subject;if(!item)throw new Error('请先搜索或选择影片');remember([item]);return {item:clone(item)};}

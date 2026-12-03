@@ -55,8 +55,8 @@ test('provider quality controls use actual capabilities and selected returned le
     options.update({song:song('1'),source:'netease',quality:'exhigh',qualityOptions:QUALITY_OPTIONS});
     assert.equal(root.querySelectorAll('[data-quality-choice]').length,7);assert.equal(root.querySelector('.music-quality-badge').textContent,'HQ');
     root.querySelector('[data-quality-choice="sky"]').click();assert.deepEqual(selected,['sky']);
-    options.update({song:{...song('2'),source:'spotify'},source:'spotify',quality:'aac'});
-    assert.equal(root.querySelector('.music-source-badge').textContent,'SP');assert.equal(root.querySelectorAll('[data-quality-choice]').length,0);assert(root.querySelector('.music-quality-badge').disabled);
+    options.update({song:{...song('2'),source:'kugou'},source:'kugou',quality:'aac'});
+    assert.equal(root.querySelector('.music-source-badge').textContent,'KG');assert.equal(root.querySelectorAll('[data-quality-choice]').length,0);assert(root.querySelector('.music-quality-badge').disabled);
     options.update({song:song('3'),source:'qq',quality:'sq',qualityOptions:[{id:'sq',label:'QQ SQ',shortLabel:'SQ'}]});
     assert.equal(root.querySelectorAll('[data-quality-choice]').length,1);assert.equal(root.querySelector('.music-source-badge').textContent,'QQ');assert.equal(root.querySelector('.music-quality-badge').textContent,'SQ');
     options.update({song:song('3'),source:'qq',quality:null,qualityOptions:[]});

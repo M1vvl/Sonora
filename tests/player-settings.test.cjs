@@ -12,7 +12,7 @@ test('Kazumi modes preserve ordered, immutable shader chains and explicit off cl
   const list=shaderPaths('quality',os.tmpdir());assert(list.every(path.isAbsolute));assert.equal(path.basename(list.at(-1)),'Anime4K_Upscale_CNN_x2_M.glsl');
 });
 test('playback settings clamp finite numeric ranges, reject invalid enum/code values, and leave unrelated fields out',()=>{
-  assert.equal(DEFAULT_PLAYER_SETTINGS.superResolution,'quality');assert.equal(DEFAULT_PLAYER_SETTINGS.outputResolution,'2160p');assert.equal(DEFAULT_PLAYER_SETTINGS.volume,100);
+  assert.equal(DEFAULT_PLAYER_SETTINGS.superResolution,'quality');assert.equal(DEFAULT_PLAYER_SETTINGS.outputResolution,'2160p');assert.equal(DEFAULT_PLAYER_SETTINGS.volume,40);
   assert.deepEqual(sanitizePlayerSettings({speed:8,volume:-1,brightness:1000,contrast:-1000,command:'quit'}),{...DEFAULT_PLAYER_SETTINGS,speed:3,volume:0,brightness:100,contrast:-100});
   assert.throws(()=>sanitizePlayerSettings({superResolution:'CSS-sharp'}));assert.throws(()=>sanitizePlayerSettings({aspect:'fake'}));
   assert.throws(()=>sanitizePlayerSettings({volume:NaN}));assert.throws(()=>sanitizePlayerSettings({speed:Infinity}));assert.throws(()=>sanitizePlayerSettings({volume:'70'}));assert.throws(()=>sanitizePlayerSettings({mute:1}));

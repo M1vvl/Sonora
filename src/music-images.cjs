@@ -4,9 +4,6 @@
 function thumbnailURL(value,size=384){
   const url=require('./music/media-policy.cjs').imageURL(value);
   if(!url)throw new Error('Invalid image');
-  // These official album variants share the same artwork identity. Request
-  // Spotify's 640px source so the stage and metal card do not enlarge 64px art.
-  if(url.hostname==='i.scdn.co')url.pathname=url.pathname.replace(/^\/image\/ab67616d(?:00004851|00001e02|0000aa54)([a-f0-9]{24})$/i,'/image/ab67616d0000b273$1');
   if(!/\.music\.126\.net$/.test(url.hostname))return url.href;
   const existing=/^(\d+)y(\d+)$/.exec(url.searchParams.get('param')||'');
   const side=Math.max(32,Math.min(512,existing?Math.min(size,Math.max(Number(existing[1]),Number(existing[2]))):size));
@@ -29,7 +26,7 @@ function createMusicImages({fetchImpl,concurrency=4,queueLimit=64,cacheBytes=8*1
         try{result=await fetchImpl(key,{signal:controller.signal,redirect:'error',credentials:'omit'});if(result.status>=500&&attempt===0){await result.body?.cancel().catch(()=>{});continue;}break;}
         catch(error){if(attempt!==0||controller.signal.aborted)throw error;}
       }
-      if(result.status===404&&job.fallback){await result.body?.cancel().catch(()=>{});result=await fetchImpl(job.fallback,{signal:controller.signal,redirect:'error',credentials:'omit'});}
+      
       const declaredType=result.headers.get('content-type')?.split(';')[0].trim().toLowerCase(),type=declaredType==='image/jpg'?'image/jpeg':declaredType;
       if(!result.ok||!['image/png','image/jpeg','image/webp','image/gif'].includes(type)||Number(result.headers.get('content-length'))>byteLimit){await result.body?.cancel().catch(()=>{});throw new Error('Invalid image');}
       const reader=result.body?.getReader();if(!reader)throw new Error('Missing image');const chunks=[];let length=0;
@@ -39,10 +36,10 @@ function createMusicImages({fetchImpl,concurrency=4,queueLimit=64,cacheBytes=8*1
     }finally{clearTimeout(timer);controller.signal.removeEventListener('abort',job.cancelQueued);jobs.delete(job);if(job.started)active--;if(inflight.get(key)===job)inflight.delete(key);pump();}
   }
   async function handle(request){
-    if(request.method!=='GET'||disposed)return new Response(null,{status:405});let key,fallback;
-    try{const value=new URL(request.url).searchParams.get('url');if(!value||value.length>4096)throw new Error();key=thumbnailURL(value);const original=require('./music/media-policy.cjs').imageURL(value);if(original.hostname==='i.scdn.co'&&original.href!==key)fallback=original.href;}catch{return new Response(null,{status:400});}
+    if(request.method!=='GET'||disposed)return new Response(null,{status:405});let key;
+    try{const value=new URL(request.url).searchParams.get('url');if(!value||value.length>4096)throw new Error();key=thumbnailURL(value);}catch{return new Response(null,{status:400});}
     if(request.signal?.aborted)return new Response(null,{status:502});const hit=cached(key);if(hit)return respond(hit);let job=inflight.get(key);
-    if(!job){if(queue.length>=queueLimit)return new Response(null,{status:429});job={controller:new AbortController(),started:false,consumers:new Set(),fallback};jobs.add(job);inflight.set(key,job);job.promise=load(key,job);}
+    if(!job){if(queue.length>=queueLimit)return new Response(null,{status:429});job={controller:new AbortController(),started:false,consumers:new Set()};jobs.add(job);inflight.set(key,job);job.promise=load(key,job);}
     const consumer={};job.consumers.add(consumer);let cancel;
     const aborted=new Promise((_resolve,reject)=>{cancel=()=>{job.consumers.delete(consumer);if(!job.consumers.size)job.controller.abort();reject(new Error('Canceled image'));};request.signal?.addEventListener('abort',cancel,{once:true});});
     try{return respond(await Promise.race([job.promise,aborted]));}catch{return new Response(null,{status:502});}finally{request.signal?.removeEventListener('abort',cancel);job.consumers.delete(consumer);}

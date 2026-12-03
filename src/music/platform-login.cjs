@@ -6,19 +6,13 @@ const PROVIDERS=Object.freeze({
   qq:{name:'QQ 音乐',entry:'https://y.qq.com/n/ryqq/profile',fallback:'https://y.qq.com/',domains:['qq.com','tencent.com','qqmusic.com','gtimg.com','qpic.cn','weixin.qq.com']},
   kugou:{name:'酷狗音乐',entry:'https://www.kugou.com/',domains:['kugou.com','kgimg.com','qq.com','weixin.qq.com']},
   qishui:{name:'汽水音乐',entry:'https://www.qishui.com/',domains:['qishui.com','douyin.com','bytedance.com']},
-  spotify:{name:'Spotify',entry:'https://accounts.spotify.com/login?continue=https%3A%2F%2Fopen.spotify.com%2F',domains:['spotify.com','scdn.co']}
 });
 const QQ_METHODS=Object.freeze(['qq','wechat','qqmusic']);
-const SPOTIFY_VERIFY_DELAYS=Object.freeze([750,2000,5000]);
-const {verifySpotifyWebSession}=require('./spotify-web-session.cjs');
-// These identities belong to Spotify's official sign-in flow. They share the
-// isolated login view, but their cookies never enter a music-provider adapter.
-const SPOTIFY_IDENTITY_HOSTS=new Set(['accounts.google.com','accounts.google.cn','www.facebook.com','m.facebook.com','facebook.com','appleid.apple.com','account.apple.com','idmsa.apple.com']);
 
 function trustedURL(provider,value){
   try{
     const url=new URL(value),config=PROVIDERS[provider];
-    return !!config&&url.protocol==='https:'&&!url.username&&!url.password&&(!url.port||url.port==='443')&&(config.domains.some(domain=>url.hostname===domain||url.hostname.endsWith('.'+domain))||provider==='spotify'&&SPOTIFY_IDENTITY_HOSTS.has(url.hostname));
+    return !!config&&url.protocol==='https:'&&!url.username&&!url.password&&(!url.port||url.port==='443')&&(config.domains.some(domain=>url.hostname===domain||url.hostname.endsWith('.'+domain)));
   }catch{return false;}
 }
 
@@ -66,32 +60,6 @@ function panelBounds(rect,owner){
 function createPlatformLogin({electron,dataDir,getOfficialSession,getHostWindow=()=>null,onStatus=()=>{}}={}){
   const {WebContentsView,session}=electron;
   const entries=new Map();let disposed=false,active=null;
-  const playerObservers=new Set();
-  function spotifyViews(entry){return [...entry.views.map(record=>record.view.webContents),...entry.playerViews].filter(web=>!web.isDestroyed());}
-  function spotifyPlayerOpen(entry){
-    return spotifyViews(entry).some(web=>{try{const url=new URL(web.getURL());return url.protocol==='https:'&&url.hostname==='open.spotify.com';}catch{return false;}});
-  }
-  function cancelWebRetries(entry){for(const timer of entry.webRetryTimers)clearTimeout(timer);entry.webRetryTimers.clear();}
-  function scheduleWebRetries(entry){
-    if(entry.provider!=='spotify'||entry.webRetryStarted||!entry.views.length||entry.webProfile)return;
-    entry.webRetryStarted=true;const ticket=entry.generation;
-    // Spotify hydrates the account widget after navigation. A user-opened
-    // attempt gets three delayed checks, with no background polling afterwards.
-    for(const delay of SPOTIFY_VERIFY_DELAYS){
-      const timer=setTimeout(async()=>{
-        entry.webRetryTimers.delete(timer);
-        const current=()=>!disposed&&ticket===entry.generation&&entry.views.length>0&&!entry.webProfile;
-        if(!current())return;
-        try{
-          if(entry.refresh)await entry.refresh;
-          if(!current())return;
-          await status({provider:entry.provider},true);
-          if(current())entry.changed();
-        }catch{}
-      },delay);
-      timer.unref?.();entry.webRetryTimers.add(timer);
-    }
-  }
   function providerEntry(provider){
     if(!Object.hasOwn(PROVIDERS,provider))throw new Error('不支持的官方登录平台');
     if(disposed)throw new Error('音乐账号模块已关闭');
@@ -99,26 +67,21 @@ function createPlatformLogin({electron,dataDir,getOfficialSession,getHostWindow=
     const network=getOfficialSession ? getOfficialSession(provider) : session.fromPartition('persist:agent-pulse-'+provider+'-official',{cache:false});
     network.setPermissionRequestHandler?.((_web,_permission,callback)=>callback(false));
     network.setPermissionCheckHandler?.(()=>false);
-    const entry={provider,network,owner:null,views:[],playerViews:new Set(),bounds:null,method:'qq',methodApplied:false,timer:null,saved:false,refresh:null,generation:0,adapter:null,qr:null,message:'',recovered:false,webProfile:null,webCheckedAt:0,webCookieGeneration:0,webRetryStarted:false,webRetryTimers:new Set()};
+    const entry={provider,network,owner:null,views:[],bounds:null,method:'qq',methodApplied:false,timer:null,saved:false,refresh:null,generation:0,adapter:null,qr:null,message:''};
     entry.changed=()=>{
       if(disposed||entry.timer!==null)return;
-      entry.timer=setTimeout(()=>{entry.timer=null;const ticket=entry.generation,cookieTicket=entry.webCookieGeneration;status({provider}).then(value=>{if(!disposed&&ticket===entry.generation&&cookieTicket===entry.webCookieGeneration)onStatus(value);}).catch(()=>{});},180);
+      entry.timer=setTimeout(()=>{entry.timer=null;const ticket=entry.generation;status({provider}).then(value=>{if(!disposed&&ticket===entry.generation)onStatus(value);}).catch(()=>{});},180);
       entry.timer.unref?.();
     };
-    entry.cookieChanged=(_event,cookie,_cause,removed)=>{
+    entry.cookieChanged=(_event,cookie)=>{
       const names=provider==='qq'?['uin','qqmusic_uin','wxuin','qm_keyst','qqmusic_key','music_key','wxskey']:provider==='kugou'?['userid','token','KuGoo']:[];
       if(cookie&&names.includes(cookie.name))entry.adapter?.cancel();
-      if(provider==='spotify'&&cookie?.name==='sp_dc'&&PROVIDERS.spotify.domains.some(domain=>String(cookie.domain||'').replace(/^\./,'')===domain||String(cookie.domain||'').endsWith('.'+domain))){
-        entry.webCookieGeneration++;entry.webProfile=null;entry.webCheckedAt=0;entry.refresh=null;
-        if(!removed)scheduleWebRetries(entry);
-      }
       entry.changed();
     };
     network.cookies.on?.('changed',entry.cookieChanged);entries.set(provider,entry);return entry;
   }
   function adapter(entry){
     if(entry.adapter)return entry.adapter;
-    if(entry.provider==='spotify'){entry.adapter=require('./providers/spotify.cjs').createSpotifyAdapter({electron,network:entry.network,dataDir,onStatus:message=>{entry.message=message||'';entry.changed();}});return entry.adapter;}
     entry.adapter=entry.provider==='qishui'?require('./providers/qishui.cjs').createQishuiAdapter({electron,network:entry.network,dataDir,getHostWindow,onStatus:()=>entry.changed()}):
       require('./providers/index.cjs').createProviderAdapter({provider:entry.provider,getCookie:async()=>{const cookies=await ownCookies(entry);return cookies.map(item=>item.name+'='+item.value).join('; ');}});
     return entry.adapter;
@@ -127,52 +90,20 @@ function createPlatformLogin({electron,dataDir,getOfficialSession,getHostWindow=
     const cookies=await entry.network.cookies.get({});
     return cookies.filter(item=>PROVIDERS[entry.provider].domains.some(domain=>String(item.domain||'').replace(/^\./,'')===domain||String(item.domain||'').endsWith('.'+domain)));
   }
-  async function status({provider}={},verifyWeb=false){
-    const entry=providerEntry(provider),ticket=entry.generation,cookieTicket=entry.webCookieGeneration;
+  async function status({provider}={}){
+    const entry=providerEntry(provider),ticket=entry.generation;
     if(entry.refresh)return entry.refresh;
     const job=(async()=>{
       const cookies=await ownCookies(entry);
-      if(disposed||ticket!==entry.generation||cookieTicket!==entry.webCookieGeneration)return {provider,windowOpen:false,embedded:true,sessionSaved:false,playbackTicketAvailable:false,apiConnected:false};
+      if(disposed||ticket!==entry.generation)return {provider,windowOpen:false,embedded:true,sessionSaved:false,playbackTicketAvailable:false,apiConnected:false};
       const values=Object.fromEntries(cookies.filter(item=>item?.value).map(item=>[item.name,item.value]));
       const user=String(values.wxopenid?values.wxuin||values.uin||values.p_uin:values.uin||values.qqmusic_uin||values.wxuin||values.p_uin||'').replace(/\D/g,'');
       const playbackTicketAvailable=provider==='qq'&&!!user&&!!(values.qm_keyst||values.qqmusic_key||values.music_key||values.wxskey);
-      entry.saved=cookies.length>0||(['qishui','spotify'].includes(provider)&&await adapter(entry).hasSession?.()===true);
-      if(provider==='spotify'&&!entry.saved)entry.webProfile=null;
-      if(provider==='spotify'&&(values.sp_dc||spotifyPlayerOpen(entry))&&(verifyWeb||Date.now()-entry.webCheckedAt>30000)){
-        entry.webCheckedAt=Date.now();
-        const profile=await verifySpotifyWebSession({network:entry.network,views:spotifyViews(entry)});
-        if(disposed||ticket!==entry.generation||cookieTicket!==entry.webCookieGeneration)return {provider,windowOpen:false,embedded:true,sessionSaved:false,apiConnected:false};
-        entry.webProfile=profile;
-        if(profile&&entry.views.length){entry.message='';close({provider});}
-      }
+      entry.saved=cookies.length>0||(provider==='qishui'&&await adapter(entry).hasSession?.()===true);
       try{await entry.network.flushStorageData?.();}catch{}
-      return {provider,windowOpen:entry.views.length>0,embedded:true,sessionSaved:entry.saved,playbackTicketAvailable,requestedMethod:provider==='qq'?entry.method:null,methodApplied:entry.methodApplied,apiConnected:!!entry.adapter?.getProfile(),profile:entry.adapter?.getProfile()||null,webAuthenticated:!!entry.webProfile,webProfile:entry.webProfile?{...entry.webProfile}:null,message:entry.message};
+      return {provider,windowOpen:entry.views.length>0,embedded:true,sessionSaved:entry.saved,playbackTicketAvailable,requestedMethod:provider==='qq'?entry.method:null,methodApplied:entry.methodApplied,apiConnected:!!entry.adapter?.getProfile(),profile:entry.adapter?.getProfile()||null,message:entry.message};
     })();
     entry.refresh=job;try{return await job;}finally{if(entry.refresh===job)entry.refresh=null;}
-  }
-  function observeSpotifyPlayer(web){
-    const entry=providerEntry('spotify'),timers=new Set();let stopped=false;
-    entry.playerViews.add(web);
-    const clear=()=>{for(const timer of timers)clearTimeout(timer);timers.clear();};
-    const refresh=()=>{
-      clear();
-      // A retained official page may expose its display name/avatar after the
-      // initial account response. Enrich it only during bounded page hydration.
-      for(const delay of [0,...SPOTIFY_VERIFY_DELAYS]){
-        const timer=setTimeout(async()=>{
-          timers.delete(timer);
-          if(stopped||disposed||web.isDestroyed())return;
-          try{const value=await status({provider:'spotify'},true);if(!stopped&&!disposed)onStatus(value);}catch{}
-        },delay);timer.unref?.();timers.add(timer);
-      }
-    };
-    const navigation=(_event,_url,isMainFrame)=>{if(isMainFrame!==false)refresh();};
-    function stop(){
-      if(stopped)return;stopped=true;clear();entry.playerViews.delete(web);playerObservers.delete(stop);
-      web.removeListener('dom-ready',refresh);web.removeListener('did-finish-load',refresh);web.removeListener('did-navigate-in-page',navigation);web.removeListener('destroyed',stop);
-    }
-    web.on('dom-ready',refresh);web.on('did-finish-load',refresh);web.on('did-navigate-in-page',navigation);web.on('destroyed',stop);playerObservers.add(stop);
-    return stop;
   }
   function resize(entry){
     if(!entry.owner||entry.owner.isDestroyed()||!entry.bounds)return;
@@ -197,8 +128,6 @@ function createPlatformLogin({electron,dataDir,getOfficialSession,getHostWindow=
     const navigation=(event,url)=>{
       if(!trustedURL(entry.provider,url)){
         event.preventDefault();entry.message='此登录跳转未获允许，请返回平台登录页面重试';entry.changed();
-      }else if(entry.provider==='spotify'&&new URL(url).hostname.startsWith('accounts.google.')){
-        entry.message='Google 不支持内嵌网页授权，VPN 无法解除此限制。可返回使用 Spotify 邮箱登录。';entry.changed();
       }
     };
     web.on('will-navigate',navigation);web.on('will-redirect',navigation);
@@ -219,26 +148,11 @@ function createPlatformLogin({electron,dataDir,getOfficialSession,getHostWindow=
     });
     web.on('did-finish-load',()=>{
       if(disposed||web.isDestroyed()||!trustedURL(entry.provider,web.getURL()))return;
-      if(entry.provider==='spotify'){entry.webCheckedAt=0;if(spotifyPlayerOpen(entry))scheduleWebRetries(entry);}
       activate();if(record.timer!==null)clearTimeout(record.timer);
       record.timer=setTimeout(()=>{record.timer=null;if(!disposed&&!web.isDestroyed())activate();},650);record.timer.unref?.();entry.changed();
     });
-    web.on('did-navigate-in-page',(_event,_url,isMainFrame)=>{
-      if(disposed||web.isDestroyed()||isMainFrame===false||entry.provider!=='spotify'||!spotifyPlayerOpen(entry))return;
-      scheduleWebRetries(entry);entry.changed();
-    });
     web.on('destroyed',()=>{
-      const unexpected=entry.views.includes(record);
       removeView(entry,record);
-      // A provider's window.close() must not dismiss the whole Sonara account
-      // sheet. Reopen its entry once if it closed the only embedded view.
-      if(unexpected&&!entry.views.length&&entry.provider==='spotify'&&!entry.recovered&&entry.owner&&!entry.owner.isDestroyed()&&!disposed){
-        entry.recovered=true;entry.message='登录页面已返回，可继续登录';
-        const restored=createView(entry);restored.view.webContents.loadURL(PROVIDERS.spotify.entry).catch(error=>{
-          if(disposed||restored.view.webContents.isDestroyed()||navigationAborted(error))return;
-          entry.message=loginLoadMessage(entry.provider,error);entry.changed();
-        });
-      }
     });
     return record;
   }
@@ -247,11 +161,11 @@ function createPlatformLogin({electron,dataDir,getOfficialSession,getHostWindow=
     if(!provider)for(const entry of entries.values())if(entry.provider==='qishui')entry.adapter?.closeQr();
     const entry=entries.get(provider||active?.provider);if(!entry)return {windowOpen:false,embedded:true};
     if(entry.provider==='qishui')entry.adapter?.closeQr();
-    entry.generation++;entry.refresh=null;cancelWebRetries(entry);
+    entry.generation++;entry.refresh=null;
     if(entry.owner){entry.owner.removeListener('resize',entry.resize);entry.owner.removeListener('closed',entry.closed);}
     for(const record of [...entry.views].reverse())removeView(entry,record);
     entry.owner=null;entry.bounds=null;if(active===entry)active=null;
-    entry.network.flushStorageData?.();if(!entry.playerViews.size)entry.network.closeAllConnections?.();
+    entry.network.flushStorageData?.();entry.network.closeAllConnections?.();
     return {provider:entry.provider,windowOpen:false,embedded:true};
   }
   function setBounds({provider,bounds}={}){
@@ -264,7 +178,7 @@ function createPlatformLogin({electron,dataDir,getOfficialSession,getHostWindow=
     if(!owner||owner.isDestroyed())throw new Error('请先打开音乐面板');
     const frame=panelBounds(bounds,owner);
     if(active&&active!==entry)close({provider:active.provider});
-    entry.method=QQ_METHODS.includes(method)?method:'qq';entry.methodApplied=false;entry.message='';entry.recovered=false;
+    entry.method=QQ_METHODS.includes(method)?method:'qq';entry.methodApplied=false;entry.message='';
     if(entry.owner===owner&&entry.views.length){
       entry.bounds=frame;resize(entry);const web=entry.views.at(-1).view.webContents;web.focus?.();
       try{const result=await activateLogin(web,provider,entry.method);entry.methodApplied=result?.methodApplied===true;}catch{}
@@ -273,7 +187,7 @@ function createPlatformLogin({electron,dataDir,getOfficialSession,getHostWindow=
     if(entry.views.length)close({provider});
     entry.owner=owner;entry.bounds=frame;active=entry;
     entry.resize=()=>resize(entry);entry.closed=()=>close({provider});owner.on('resize',entry.resize);owner.on('closed',entry.closed);
-    const ticket=++entry.generation;entry.webRetryStarted=false;
+    const ticket=++entry.generation;
     const record=createView(entry),web=record.view.webContents;
     try{await web.loadURL(PROVIDERS[provider].entry);}
     catch(error){
@@ -322,17 +236,15 @@ function createPlatformLogin({electron,dataDir,getOfficialSession,getHostWindow=
   }
   async function logout({provider}={}){
     const entry=providerEntry(provider);entry.adapter?.cancel();close({provider});
-    if(['qishui','spotify'].includes(entry.provider))await entry.adapter?.logout();
+    if(entry.provider==='qishui')await entry.adapter?.logout();
     if(entry.timer!==null){clearTimeout(entry.timer);entry.timer=null;}
     await entry.network.clearStorageData({storages:['cookies','localstorage','indexdb','cachestorage','serviceworkers']});
     await entry.network.clearCache?.();entry.saved=false;
-    entry.webProfile=null;entry.webCheckedAt=0;
     const result={provider,windowOpen:false,embedded:true,sessionSaved:false,playbackTicketAvailable:false,apiConnected:false};onStatus(result);return result;
   }
   async function dispose(){
     if(disposed)return;
     disposed=true;
-    for(const stop of [...playerObservers])stop();
     for(const entry of entries.values()){
       entry.qr?.dispose();
       await entry.adapter?.dispose();close({provider:entry.provider});if(entry.timer!==null)clearTimeout(entry.timer);
@@ -342,6 +254,6 @@ function createPlatformLogin({electron,dataDir,getOfficialSession,getHostWindow=
     }
     entries.clear();
   }
-  return {open,status,setBounds,close,request,logout,dispose,observeSpotifyPlayer};
+  return {open,status,setBounds,close,request,logout,dispose};
 }
 module.exports={createPlatformLogin,trustedURL,loginScript,activateLogin,panelBounds,PROVIDERS,QQ_METHODS};

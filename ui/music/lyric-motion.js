@@ -10,7 +10,7 @@
     const text=line.text.slice(0,500),value={time:Math.max(0,Number(line.time)),text};
     if(Number.isFinite(line.duration)&&line.duration>0)value.duration=Math.min(86400,line.duration);
     if(typeof line.translation==='string'&&line.translation.trim())value.translation=line.translation.slice(0,500);
-    if(Array.isArray(line.words)){value.words=line.words.slice(0,200).filter(word=>Number.isFinite(word.time)&&Number.isFinite(word.duration)&&word.duration>=0&&Number.isInteger(word.c0)&&Number.isInteger(word.c1)&&word.c0>=0&&word.c1>word.c0&&word.c1<=text.length).map(word=>({...word,text:text.slice(word.c0,word.c1),duration:Math.max(.06,word.duration)}));if(!value.words.length)delete value.words;}
+    if(Array.isArray(line.words)){value.words=line.words.slice(0,200).filter(word=>Number.isFinite(word.time)&&Number.isFinite(word.duration)&&word.duration>=0&&Number.isInteger(word.c0)&&Number.isInteger(word.c1)&&word.c0>=0&&word.c1>word.c0&&word.c1<=text.length).map(word=>({...word,text:text.slice(word.c0,word.c1),duration:word.duration}));if(!value.words.length)delete value.words;}
     return value;
   }).sort((a,b)=>a.time-b.time);}
   function findLine(lines,position){let low=0,high=lines.length-1,index=-1;while(low<=high){const mid=(low+high)>>1;if(lines[mid].time<=position){index=mid;low=mid+1;}else high=mid-1;}return index;}
@@ -23,8 +23,7 @@
   function progressAt(line,next,position,duration=0){
     if(!line||position<line.time)return 0;
     if(line.words?.length){let progress=0;for(const word of line.words){if(position<word.time)return progress;const local=clamp((position-word.time)/Math.max(.08,word.duration));progress=Math.max(progress,(word.c0+(word.c1-word.c0)*local)/Math.max(1,line.text.length));if(local<1)return progress;}return 1;}
-    const end=next?.time>line.time?next.time:Math.min(duration>line.time?duration:line.time+4.8,line.time+(line.duration||4.8));
-    const value=clamp((position+.020-line.time)/Math.max(.75,end-line.time));return value*value*(3-2*value);
+    return 1;
   }
   function create({root,immersive=false,getSettings=()=>({})}={}){
     const document=root.ownerDocument,view=document.defaultView,track=document.createElement('div'),nodes=new Map(),listeners=[];

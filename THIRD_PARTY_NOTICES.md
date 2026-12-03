@@ -2,7 +2,7 @@
 
 ## Music playback and external timeline recovery (0.3.30)
 
-QQ media-format candidates and account-scoped playback recovery adapt the supplied MineRadio source. Existing MineRadio GPL notices apply. `CloudMusicTimeline.cs` extends the previously attributed Widdit UI Automation approach to bounded same-process time pairs and additional player processes. It retains the MIT notice and uses no remote credentials or process memory injection.
+QQ media-format candidates and account-scoped playback recovery adapt the supplied MineRadio source. Existing MineRadio GPL notices apply.
 
 ## Music provider recommendations and profiles (0.3.29)
 
@@ -20,9 +20,7 @@ Qishui Passport helpers, the selected PC API dependency closure and inline autho
 
 ## CloudMusic accessibility timeline and cover palette (0.3.24)
 
-`native/media/CloudMusicTimeline.cs` adapts the read-only UI Automation progress-text approach from Widdit's Now Playing Service, Copyright (c) 2024 Widdit, MIT. The source reference is https://github.com/Widdit/now-playing-service/blob/master/external_programs/AudioService/GetMusicStatus/Helpers/NeteaseMusicHelper.cs and the full MIT notice is included in `assets/licenses/NowPlaying-MIT.txt`. Agent Pulse uses a single bounded STA worker, validates the CloudMusic process and current song window, expires unchanged playing samples, and releases the request when the selected player changes. No application credentials or input injection are used.
-
-`ui/cover-palette.js` adapts MineRadio's cover-change area-bucket sampling approach from `public/js/modules/07-fx/02-accent-background-controls.js`. The compact host samples at most 256 cover pixels once per image load and derives contrast-limited accents for bright and dark glass. The original MineRadio GPL notice listed below continues to apply.
+`ui/cover-palette.js` adapts MineRadio's cover-change area-bucket sampling approach from `public/js/modules/07-fx/02-accent-background-controls.js`. The compact host samples at most 256 cover pixels once per image load and derives contrast-limited accents for bright and dark covers. The original MineRadio GPL notice listed below continues to apply.
 
 ## MineRadio Emily and lyrics modules (0.3.23)
 
@@ -49,16 +47,15 @@ Agent Pulse 0.3.21 incorporates adaptations of LibreTV, Kazumi and MineRadio wor
 - Anime4K, copyright 2019 bloc97: https://github.com/bloc97/Anime4K — MIT. Nine GLSL files from the supplied Kazumi 2.4.2 source; coefficients and pass order are unchanged. Original license is in resources/native/player/shaders/LICENSE and resources/licenses/Anime4K-MIT.txt. The 0.3.15 target-aware derived files change shader metadata conditions only; source coefficients and GPU functions retain upstream bytes and license. Three independent Agent Pulse GPU output shaders set explicit 1080p/1440p/2160p texture bounds. Settings and the Electron host adaptation are separate application modules.
 - Electron and Koffi retain their original dependency notices included with the packaged runtime.
 
-The distributable includes resources/corresponding-source.zip containing application source, build scripts, package lock, tests and documentation. It excludes personal logs, local profiles, analysis captures and compiled release history. Build on Windows with `npm ci`, then `npm run dist`. Native audio/media helpers build with the Windows .NET Framework compiler; ech_http.dll may be obtained from the cited upstream package/Kazumi installation. The full dependency sources are available through the exact versions locked in package-lock.json; upstream ech_http source and native dependency notices are linked above.
+The distributable includes resources/corresponding-source.zip containing application source, build scripts, package lock, tests and documentation. It excludes personal logs, local profiles, analysis captures and compiled release history. Build on Windows with `npm ci`, then `npm run dist`. ech_http.dll may be obtained from the cited upstream package/Kazumi installation. The full dependency sources are available through the exact versions locked in package-lock.json; upstream ech_http source and native dependency notices are linked above.
 
 
 ## MineRadio original Sonic Topography (0.3.40)
 
 `sonic-topography-preset.js` and `sonic-audio-monitor.js` are copied unchanged from the supplied MineRadio source. Their SHA-256 values, original paths and byte counts are recorded under `sonicPorts` in `assets/music/source-presets/source-manifest.json`. The original star-river shader branch, plane geometry and common shaders are retained in the shared renderer. Sonara adapters connect its existing audio analyser, scene clock, bounded settings and lifecycle. The original module attributes its visual algorithm to yin-yizhen/sonic-topography 1.1.1, commit 3ff303e. The existing MineRadio GPL-3.0 notice and corresponding-source distribution apply.
 
-Veyra Liquid Glass: native optical renderer and capture pipeline migrated from the user's Veyra project. See native/liquid-glass/NOTICE.md and migration.json. Vortice, SharpGen and Windows/.NET runtime notices: assets/licenses/veyra.
-
-
 ## Folia Luminous
 
-The immersive lyric style uses the Classic visualizer, GlowWord, timed lyric layout and subtitle components from chthollyphile/folia-major, licensed under AGPL-3.0. The adapted source, build script and lockfile are in scripts/folia. Sonara supplies the playback clock, display settings, shell layout and subtitle position. The bundled React and Motion dependency licenses are in ui/music/folia/NOTICES.txt.
+The immersive lyric style uses the Classic visualizer, GlowWord, timed lyric layout and subtitle components from chthollyphile/folia-major, licensed under AGPL-3.0. The adapted source, build script and lockfile are in scripts/folia. Sonara supplies the playback clock, display settings, shell layout and subtitle position. The original per-grapheme halo and reveal curves in wordGlow.ts are sampled against that same clock by mediaGlow.ts. The bundled React and Motion dependency licenses are in ui/music/folia/NOTICES.txt.
+
+Folia's QQ QRC and Kugou KRC lyric file decoders are adapted from the supplied Folia source and distributed under AGPL-3.0. The corresponding implementation is in src/music/providers/qq-lyric-format.cjs and kugou-lyric-format.cjs.

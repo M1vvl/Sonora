@@ -36,7 +36,7 @@ function createPlayerService({client, getAuth, dataDir, now = Date.now, random} 
     const cached=lyricCache.get(key);if(cached&&now()-cached.at<1800000)return structuredClone(cached.value);
     return catalog.context('lyrics',async options=>{const body=catalog.require200(await client.lyrics(key,options),'歌词暂时无法读取'),value=parseLyrics(body);if(options.signal.aborted)throw authError('CANCELLED','音乐操作已取消');lyricCache.delete(key);lyricCache.set(key,{at:now(),value,bytes:Buffer.byteLength(JSON.stringify(value))});while(lyricCache.size>16||[...lyricCache.values()].reduce((sum,item)=>sum+item.bytes,0)>2*1024*1024)lyricCache.delete(lyricCache.keys().next().value);return value;},{supersede:true});
   }
-  function playbackOptions(){ensure();return {source:'netease',quality:state.preferences().quality||'jyeffect',qualityOptions:QUALITY_OPTIONS,sources:[{id:'netease',label:'网易云音乐',available:true,current:true},...['qq','kugou','qishui','spotify'].map((id,index)=>({id,label:['QQ 音乐','酷狗音乐','汽水音乐','Spotify'][index],available:false,current:false}))]};}
+  function playbackOptions(){ensure();return {source:'netease',quality:state.preferences().quality||'jyeffect',qualityOptions:QUALITY_OPTIONS,sources:[{id:'netease',label:'网易云音乐',available:true,current:true},...['qq','kugou','qishui'].map((id,index)=>({id,label:['QQ 音乐','酷狗音乐','汽水音乐'][index],available:false,current:false}))]};}
   async function like(payload = {}) {
     ensure(); const auth = getAuth(), key = id(payload.id);
     const next = typeof payload.liked === 'boolean' ? payload.liked : payload.like;

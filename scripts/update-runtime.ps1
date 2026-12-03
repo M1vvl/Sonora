@@ -43,7 +43,7 @@ function Stop-CurrentRuntime {
       Start-Sleep -Milliseconds 250
     }
   }
-  $allowedExecutables = @($installedExe,$legacyExe, (Join-Path $installed 'resources\native\audio\AgentPulse.AudioProbe.exe'), (Join-Path $installed 'resources\native\media\AgentPulse.MediaProbe.exe'), (Join-Path $installed 'resources\native\player\AgentPulse.Player.exe'))
+  $allowedExecutables = @($installedExe,$legacyExe, (Join-Path $installed 'resources\native\player\AgentPulse.Player.exe'))
   foreach ($owned in Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -in $allowedExecutables }) {
     Stop-Process -Id $owned.ProcessId -Force -ErrorAction SilentlyContinue
     Wait-Process -Id $owned.ProcessId -Timeout 5 -ErrorAction SilentlyContinue
@@ -69,7 +69,7 @@ try {
   }
   & node (Join-Path $projectRoot 'scripts\check-music-code-package.cjs') --root (Join-Path $installed 'resources\app.asar') --report (Join-Path $output 'installed-code-check.json')
   if ($LASTEXITCODE -ne 0) { throw 'Installed runtime does not match the checked source.' }
-  $running = Start-Process -FilePath $installedExe -ArgumentList '--island-only' -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $output 'startup.stdout.log') -RedirectStandardError (Join-Path $output 'startup.stderr.log') -PassThru
+  $running = Start-Process -FilePath $installedExe -WorkingDirectory $projectRoot -WindowStyle Hidden -RedirectStandardOutput (Join-Path $output 'startup.stdout.log') -RedirectStandardError (Join-Path $output 'startup.stderr.log') -PassThru
   if ($running.WaitForExit(5000)) { throw 'Updated runtime exited during startup.' }
   $actualVersion = (Get-Item -LiteralPath $installedExe).VersionInfo.ProductVersion
   if ([version]$actualVersion -ne [version]"$version.0") { throw 'Installed version mismatch.' }
@@ -77,7 +77,7 @@ try {
   $loginChanges = @(Update-SonaraLoginItems -OldExecutable $legacyExe -NewExecutable $installedExe)
   # Remove only the old stable executable, after package and startup checks.
   if (Test-Path -LiteralPath $legacyExe) { Remove-Item -LiteralPath $legacyExe -Force }
-  [ordered]@{version=$version;productName='Sonara';updatedAt=(Get-Date).ToString('o');processId=$running.Id;replacedFiles=$replaced;shortcuts=@($shortcutMigration.Updates);startupItems=@($loginChanges | ForEach-Object Name);portableCreated=$false;codeScope='music-island-and-settings'} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $releaseRoot 'runtime-update.json') -Encoding utf8
+  [ordered]@{version=$version;productName='Sonara';updatedAt=(Get-Date).ToString('o');processId=$running.Id;replacedFiles=$replaced;shortcuts=@($shortcutMigration.Updates);startupItems=@($loginChanges | ForEach-Object Name);portableCreated=$false;codeScope='music-and-settings'} | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $releaseRoot 'runtime-update.json') -Encoding utf8
   $committed = $true
   Write-Output "Updated Sonara runtime $version, PID $($running.Id), $($replaced.Count) changed files."
 } catch {
@@ -94,7 +94,7 @@ try {
     if (Test-Path -LiteralPath $legacySaved) { Copy-Item -LiteralPath $legacySaved -Destination $legacyExe -Force }
     if ($shortcutMigration) { Restore-SonaraShortcuts -Changes $shortcutMigration.Changes }
     Restore-SonaraLoginItems -Changes $loginChanges
-    if (Test-Path -LiteralPath $previousLaunchExe) { Start-Process -FilePath $previousLaunchExe -ArgumentList '--island-only' -WindowStyle Hidden | Out-Null }
+    if (Test-Path -LiteralPath $previousLaunchExe) { Start-Process -FilePath $previousLaunchExe -WindowStyle Hidden | Out-Null }
   }
   throw $failure
 }

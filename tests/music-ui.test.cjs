@@ -10,7 +10,6 @@ function fixture(overrides={}){
   view.setTimeout=(callback,delay)=>{const value=++id;timers.set(value,{callback,at:time+delay,delay});return value;};view.clearTimeout=value=>timers.delete(value);
   view.requestAnimationFrame=callback=>{const value=++id;frames.set(value,callback);return value;};view.cancelAnimationFrame=value=>frames.delete(value);
   view.ResizeObserver=class{constructor(callback){this.callback=callback;observers.push(this);}observe(){}disconnect(){this.disconnected=true;}};
-  if(overrides.hostPulse)view.pulse=overrides.hostPulse;
   const api=async(action,payload={})=>{calls.push({action,payload});if(overrides[action])return overrides[action](payload);if(action==='bootstrap')return {profile:null,state:'signedOut'};if(action==='beginQR')return {requestId:'qr-request',qrImage:png,expiresAt:time+180000,status:'waiting'};if(action==='checkQR')return {status:'waiting'};return {};};
   const ui=create({root,api,now:()=>time,subscribe:listener=>{subscriber=listener;return()=>{unsubscribed=true;subscriber=null;};}});
   root.querySelector('.music-embedded-frame').getBoundingClientRect=()=>({left:100,top:100,width:700,height:500});
@@ -31,28 +30,6 @@ test('music construction is inert and direct QR entry preserves the selected the
   }finally{f.close();}
 });
 
-test('island control acknowledgement waits for the requested track and reports a failed stream as failure',async()=>{
-  let control,finish;const acknowledgements=[],songs=[{id:'one',title:'One'},{id:'two',title:'Two'}];
-  const f=fixture({hostPulse:{onMusicControl(fn){control=fn;return()=>{};},completeMusicControl(id,result){acknowledgements.push({id,...result});}},home:async()=>({songs}),play:async({id})=>id==='one'?{audioURL:'pulse-music-audio://stream/one'}:new Promise(resolve=>finish=resolve)});
-  try{
-    await f.ui.activate();f.root.querySelector('[data-music-song="one"]').click();await settle();
-    const pending=control({id:'next-1',songId:'one',action:'next'});await settle();assert.equal(acknowledgements.length,0);
-    finish({error:'目标歌曲暂无权限'});await pending;assert.equal(acknowledgements[0].ok,false);assert.match(acknowledgements[0].error,/暂无权限/);
-  }finally{f.close();}
-});
-
-test('a remote track request superseded by a later local selection cannot acknowledge success',async()=>{
-  let control,finish;const acknowledgements=[],songs=[{id:'one',title:'One'},{id:'two',title:'Two'}];
-  const f=fixture({hostPulse:{onMusicControl(fn){control=fn;return()=>{};},completeMusicControl(id,result){acknowledgements.push({id,...result});}},home:async()=>({songs}),play:async({id})=>id==='one'?{audioURL:'pulse-music-audio://stream/one'}:new Promise(resolve=>finish=resolve)});
-  try{
-    await f.ui.activate();f.root.querySelector('[data-music-song="one"]').click();await settle();
-    const pending=control({id:'next-2',songId:'one',action:'next'});await settle();
-    f.root.querySelector('[data-music-song="one"]').click();await settle();finish({audioURL:'pulse-music-audio://stream/two'});await pending;
-    assert.equal(acknowledgements[0].ok,false);assert.match(acknowledgements[0].error,/更新|切换/);assert.equal(f.ui.getState().player.songId,'one');
-    const audio=f.root.querySelector('audio');audio.pause();audio.play=()=>Promise.reject(new Error('播放被设备拒绝'));
-    await control({id:'toggle-fail',songId:'one',action:'toggle'});assert.equal(acknowledgements.at(-1).ok,false);assert.match(acknowledgements.at(-1).error,/设备拒绝/);
-  }finally{f.close();}
-});
 test('SVG connection measures the selected ports and responds to keyboard selection and resize',async()=>{
   const f=fixture();try{
     await f.ui.activate();f.ui.open();f.paint();const path=f.root.querySelector('.music-connection-line'),first=path.getAttribute('d');assert.match(first,/^M 257\.50 27\.50 C/);
@@ -218,6 +195,7 @@ test('late comment failures cannot replace comments after the panel is reopened'
 test('music mute is local, reversible and preserves the selected volume',async()=>{
   const f=fixture();try{
     await f.ui.activate();const audio=f.root.querySelector('audio'),slider=f.root.querySelector('.music-volume'),button=f.root.querySelector('[data-player-action="mute"]');
+    assert.equal(audio.volume,.4);assert.equal(slider.value,'0.4');
     slider.value='.43';slider.dispatchEvent(new f.view.Event('input'));assert.equal(audio.volume,.43);
     button.click();assert.equal(audio.muted,true);assert.equal(audio.volume,.43);assert.equal(button.getAttribute('aria-pressed'),'true');assert.equal(button.getAttribute('aria-label'),'取消静音');
     button.click();assert.equal(audio.muted,false);assert.equal(audio.volume,.43);assert.equal(button.getAttribute('aria-pressed'),'false');assert.equal(f.root.querySelector('.music-playback-status'),null);
@@ -232,25 +210,22 @@ test('generic playback errors float briefly without inserting a banner and navig
   }finally{f.close();}
 });
 
-test('the five-platform account list stays contiguous and neither music entry keeps a right arrow',async()=>{
+test('the four-platform account list stays contiguous and neither music entry keeps a right arrow',async()=>{
   const f=fixture();try{
-    await f.ui.activate();assert.deepEqual(PLATFORMS.map(value=>value.id),['netease','qq','kugou','qishui','spotify']);
+    await f.ui.activate();assert.deepEqual(PLATFORMS.map(value=>value.id),['netease','qq','kugou','qishui']);
     assert.deepEqual([...f.root.querySelectorAll('[data-music-platform]')].map(node=>node.dataset.musicPlatform),PLATFORMS.map(value=>value.id));
     assert(!f.root.querySelector('.music-search').textContent.includes('↗'));assert(!f.root.querySelector('[data-music-action="qr"]').textContent.includes('↗'));
     f.ui.open();f.root.querySelector('[data-music-platform="qq"]').click();assert(!f.root.querySelector('.music-login-methods').hidden);assert.match(f.root.querySelector('.music-card-name').textContent,/QQ 音乐/);assert.equal(f.calls.filter(value=>value.action==='beginQR').length,0);
   }finally{f.close();}
 });
 
-test('QQ and Spotify entry buttons embed their official pages and keep web-session status separate from NetEase account state',async()=>{
+test('QQ entry buttons embed their official pages and keep web-session status separate from NetEase account state',async()=>{
   const f=fixture({platformStatus:async({provider})=>({provider,windowOpen:false,sessionSaved:false,apiConnected:false}),platformLogin:async({provider})=>({provider,windowOpen:true,sessionSaved:true,apiConnected:false}),platformLogout:async({provider})=>({provider,windowOpen:false,sessionSaved:false,apiConnected:false})});
   try{
     await f.ui.activate();f.ui.open();f.root.querySelector('[data-music-platform="qq"]').click();await settle();
     assert(!f.root.querySelector('.music-official-tabs').hidden);assert.equal(f.root.querySelectorAll('.music-official-tabs [data-official-method]').length,2);
     for(const method of ['qq','wechat']){f.root.querySelector(`[data-official-method="${method}"]`).click();await settle();assert(f.calls.some(call=>call.action==='platformLogin'&&call.payload.provider==='qq'&&call.payload.method===method));}
     assert.equal(f.ui.getState().authenticated,false);assert.equal(f.ui.getState().officialSession.apiConnected,false);assert.match(f.root.querySelector('.music-card-description').textContent,/官方页面|官方登录/);
-    f.root.querySelector('[data-music-platform="spotify"]').click();await settle();assert(f.root.querySelector('.music-official-tabs').hidden);f.root.querySelector('[data-music-action="official-login"]').click();await settle();assert(f.calls.some(call=>call.action==='platformLogin'&&call.payload.provider==='spotify'));
-    f.emit({platformSession:{provider:'spotify',windowOpen:false,sessionSaved:true,apiConnected:false}});assert.match(f.root.querySelector('.music-card-description').textContent,/网页会话已保存/);assert.equal(f.root.querySelector('.music-pill-name').textContent,'登录音乐');
-    f.root.querySelector('[data-music-action="logout"]').click();await settle();assert(f.calls.some(call=>call.action==='platformLogout'&&call.payload.provider==='spotify'));assert.equal(f.ui.getState().authenticated,false);
   }finally{f.close();}
 });
 

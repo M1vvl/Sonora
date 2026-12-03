@@ -1,12 +1,16 @@
 # Sonara
 
-[下载 Windows 单文件版](https://github.com/M1vvl/Sonora/releases/latest) · [直接下载 0.3.43 EXE](https://github.com/M1vvl/Sonora/releases/download/v0.3.43/Sonara-0.3.43-Windows.exe)
+[下载 Windows 单文件版](https://github.com/M1vvl/Sonora/releases/latest)
 
 打开发布页，在 Assets 中下载 Sonara 对应版本的 Windows.exe，保存到自己的文件夹后双击运行。运行依赖由程序自动展开，首次启动会有短暂等待。各用户的账号保存在自己的私人数据目录。
 
 使用 0.3.41 或更新版本的 Windows 单文件版时，打开主面板后会自动检查新版。右侧关闭按钮上方出现更新按钮时，点击即可下载、校验并重启。
 
 仓库 Code 页面提供开发源码，可直接运行的软件在 Releases。“启动 Sonara.vbs”用于启动已经在源码目录构建好的程序。
+
+## Sonara 歌词显示
+
+音乐播放栏的「词」可以开关桌面歌词，旁边的设置按钮可以调整样式、颜色、位置和翻译。软件内歌词和桌面歌词可分别选择流光、莫奈、心象、云阶、回环或浮名。
 
 ## 免责声明
 

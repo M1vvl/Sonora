@@ -9,7 +9,7 @@
     {id:'exhigh',label:'极高音质',short:'HQ',description:'最高 320 kbps'},
     {id:'standard',label:'标准音质',short:'标准',description:'最高 128 kbps'}
   ].map(Object.freeze));
-  const SOURCES=Object.freeze([{id:'netease',label:'网易云音乐',mark:'NE',available:true},{id:'qq',label:'QQ 音乐',mark:'QQ'},{id:'kugou',label:'酷狗音乐',mark:'KG'},{id:'qishui',label:'汽水音乐',mark:'QS'},{id:'spotify',label:'Spotify',mark:'SP'}].map(Object.freeze));
+  const SOURCES=Object.freeze([{id:'netease',label:'网易云音乐',mark:'NE',available:true},{id:'qq',label:'QQ 音乐',mark:'QQ'},{id:'kugou',label:'酷狗音乐',mark:'KG'},{id:'qishui',label:'汽水音乐',mark:'QS'}].map(Object.freeze));
   function create({root,onQuality=()=>{},onSource=()=>{},onOpenSource=()=>{}}={}){
     if(!root?.ownerDocument)throw new TypeError('Track options need a root');
     const document=root.ownerDocument,removers=[];let disposed=false,open=null,current=null,busy=false,hasSong=false,qualityKey='',availableQualities=[];

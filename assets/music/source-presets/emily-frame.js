@@ -36,7 +36,7 @@
         Object.assign(fx, settings);
         previousSettings = settings;
       }
-      fx.preset = settings.preset === 'topography' ? 7 : 0;
+      fx.preset = 0;
       uniforms.uPreset.value = fx.preset;
       fx.speed = settings.speed ?? 1;
       const width = frame.width || 960, height = frame.height || 540;
@@ -45,8 +45,7 @@
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
       }
-      particles.visible = settings.visualEnabled !== false &&
-        (fx.preset !== 7 || settings.backgroundStarRiver !== false);
+      particles.visible = settings.visualEnabled !== false;
       bloomParticles.visible = particles.visible && settings.bloom === true && (settings.bloomStrength ?? .62) > .01;
       if (settings.visualEnabled === false) return;
       const nextResolution = clampRange((settings.coverResolution || 384) / 248, .74, 1.55);
@@ -64,7 +63,7 @@
       uniforms.uTreble.value = treble;
       uniforms.uEnergy.value = Number(signal.energy) || 0;
       uniforms.uBeat.value = beatPulse;
-      uniforms.uAlpha.value = fx.preset === 7 || uniforms.uHasCover.value > 0 ? 1 : 0;
+      uniforms.uAlpha.value = uniforms.uHasCover.value > 0 ? 1 : 0;
       uniforms.uIntensity.value = settings.intensity ?? .85;
       uniforms.uDepth.value = settings.depth ?? .2;
       uniforms.uPointScale.value = settings.point ?? 1;

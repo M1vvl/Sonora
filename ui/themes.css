@@ -1,4 +1,4 @@
-/* Dashboard-only colors. The separate transparent island does not opt into this scope. */
+/* Main dashboard theme colors. */
 [data-interface-theme]{color-scheme:dark;background:var(--bg);color:var(--text)}
 [data-interface-theme] body{background:var(--bg);color:var(--text)}
 [data-interface-theme] :is(.topbar,.setting-row){border-color:var(--border)}

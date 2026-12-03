@@ -102,6 +102,8 @@ function mapSong(raw) {
   return {
     id: "qq:" + mid,
     providerId: mid,
+    ...(Number.isSafeInteger(Number(track.id||track.songid))&&Number(track.id||track.songid)>0
+      ? {qqSongId:Number(track.id||track.songid)} : {}),
     provider: "qq",
     source: "qq",
     title: text(track.name || track.songname),
@@ -788,32 +790,42 @@ function createQQProvider({ requestText, getCookie } = {}) {
     if (!selected) throw new Error('QQ 未返回所选音质或较低档位的可用音源，请切换音质');
     return {...selected,degraded:requested >= 0 && selected.quality !== payload.quality,qualityOptions:availableQualities(choices)};
   }
-  async function lyrics({ id } = {}) {
+  async function lyrics({ id, song = {} } = {}) {
     const auth = await context(),
       mid = songId(String(id || "").replace(/^qq:/, ""));
     if (!mid) throw new Error("无效的 QQ 歌曲");
-    const body = await music(
-        {
-          comm: { ct: 24, cv: 0 },
-          lyric: {
-            module: "music.musichallSong.PlayLyricInfo",
-            method: "GetPlayLyricInfo",
-            param: { songMID: mid },
-          },
-        },
-        auth,
-      ),
-      data = body?.lyric?.data || {};
-    const decode = (value) => {
-      const string = String(value || "").slice(0, 140000);
-      return string.includes("[")
-        ? string
-        : Buffer.from(string, "base64").toString("utf8");
+    const {parseLyrics}=require('../lyrics.cjs');
+    const request=async param=>{
+      const body=await music({comm:{ct:24,cv:0},
+        lyric:{module:'music.musichallSong.PlayLyricInfo',method:'GetPlayLyricInfo',param}},auth);
+      return body?.lyric?.data||{};
     };
-    return require("../lyrics.cjs").parseLyrics({
-      lrc: { lyric: decode(data.lyric) },
-      tlyric: { lyric: decode(data.trans) },
-    });
+    const unpack=value=>{
+      const input=String(value||'').slice(0,512*1024).trim();
+      if(!input)return '';
+      if(input.includes('[')||input.startsWith('<?xml'))return input;
+      const decrypted=require('./qq-lyric-format.cjs').decodeQrc(input);
+      return decrypted||Buffer.from(input,'base64').toString('utf8');
+    };
+    const readText=value=>value.replace(/\\r\\n|\\n/g,'\n');
+    const content=value=>readText((/\bLyricContent="([^"]*)"/i.exec(value)?.[1]??value)
+      .replace(/&#(?:10|x0a);/gi,'\n').replace(/&#(?:13|x0d);/gi,'')
+      .replace(/&quot;|&apos;|&lt;|&gt;|&amp;/g,entity=>({'&quot;':'"','&apos;':"'",'&lt;':'<','&gt;':'>','&amp;':'&'})[entity]));
+    const decode=data=>{
+      const lyric=content(unpack(data.qrc||data.lyric));
+      const parsed=parseLyrics({qrc:{lyric},lrc:{lyric},tlyric:{lyric:content(unpack(data.trans))}});
+      return parsed.lines.length||parsed.unsynced&&!parsed.unsynced.includes('\uFFFD')?parsed:null;
+    };
+    const songID=Number(song.qqSongId);
+    const b64=value=>Buffer.from(String(value||'').slice(0,200),'utf8').toString('base64');
+    const timed=await request({
+      songMID:mid,...(Number.isSafeInteger(songID)&&songID>0?{songID}:{}),
+      albumName:b64(song.album),songName:b64(song.title),singerName:b64(song.artist),
+      interval:Math.floor(Math.max(0,Number(song.duration)||0)),ct:19,cv:2111,
+      crypt:1,type:0,qrc:1,qrc_t:0,lrc_t:0,trans:1,trans_t:0,
+    }).then(decode).catch(()=>null);
+    if(timed?.lines.length)return timed;
+    return decode(await request({songMID:mid}))||timed||parseLyrics();
   }
   return { profile, playlists, playlist, play, playbackOptions, lyrics, search, home, discovery, like, likeState };
 }

@@ -107,7 +107,7 @@ test('a late platform request cannot verify an account after logout/cancel and u
   let finish;
   const api=createProviderAdapter({provider:'qq',getCookie:async()=> 'uin=123; qm_keyst=owned',requestText:()=>new Promise(resolve=>finish=resolve)});
   const job=api.request({action:'profile'});await new Promise(resolve=>setImmediate(resolve));api.cancel();finish(JSON.stringify({code:0,data:{creator:{nick:'Late'}}}));await assert.rejects(job,/取消/);assert.equal(api.getProfile(),null);api.dispose();
-  assert.throws(()=>createProviderAdapter({provider:'spotify'}),/Client ID/);assert.throws(()=>createProviderAdapter({provider:'unknown'}),/不支持/);assert.throws(()=>createProviderAdapter({provider:'qishui'}),/SDK/);
+  assert.throws(()=>createProviderAdapter({provider:'unknown'}),/不支持/);assert.throws(()=>createProviderAdapter({provider:'qishui'}),/SDK/);
   assert.equal(credentials('wxopenid=wx; wxuin=o456; uin=o123; qm_keyst=key').uin,'456');
 });
 test('ported Kugou core reads server-validated account library and one bounded page without exposing its cookie',async()=>{

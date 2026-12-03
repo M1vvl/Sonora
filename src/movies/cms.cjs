@@ -22,7 +22,7 @@ function parseVod(raw,source){
   const year=text(raw.vod_year,8);let cover='';try{cover=httpURL(raw.vod_pic);}catch{}
   const lines=parseLines(raw.vod_play_url,raw.vod_play_from);
   return {id:identity(title,year),title,cover,summary:plain(raw.vod_content||raw.vod_blurb),year,score:Number(raw.vod_douban_score)||0,tags:[text(raw.type_name,60),year,text(raw.vod_area,60)].filter(Boolean),
-    vodId,sourceId:source.id,sourceName:source.name,sourceUrl:source.url,remarks:text(raw.vod_remarks,100),lines};
+    area:text(raw.vod_area,100),vodId,sourceId:source.id,sourceName:source.name,sourceUrl:source.url,remarks:text(raw.vod_remarks,100),lines};
 }
 function parsePage(data,source){
   if(!data||typeof data!=='object'||(data.list!=null&&!Array.isArray(data.list)))throw new Error('片源返回了无效的数据');

@@ -12,7 +12,7 @@ $checks = 0
 function Assert-Entry([bool]$Passed,[string]$Message) { if (-not $Passed) { throw $Message }; $script:checks++ }
 function New-TestLink([string]$File,[string]$Target) {
   $link = $shellObject.CreateShortcut($File)
-  try { $link.TargetPath=$Target;$link.Arguments='--island-only';$link.WorkingDirectory=$fixture;$link.Save() }
+  try { $link.TargetPath=$Target;$link.Arguments='--fixture-flag';$link.WorkingDirectory=$fixture;$link.Save() }
   finally { [Runtime.InteropServices.Marshal]::FinalReleaseComObject($link) | Out-Null }
 }
 function Get-TestTarget([string]$File) {
@@ -44,22 +44,22 @@ try {
   Assert-Entry ((Get-TestTarget $collisionOld) -eq $old) 'Collision shortcut rollback failed.'
 
   $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($registryPath)
-  try { $key.SetValue('Agent Pulse','"' + $old + '" --island-only');$key.SetValue('Unrelated','"C:\unrelated.exe" --keep') } finally { $key.Dispose() }
+  try { $key.SetValue('Agent Pulse','"' + $old + '" --fixture-flag');$key.SetValue('Unrelated','"C:\unrelated.exe" --keep') } finally { $key.Dispose() }
   $changes = @(Update-SonaraLoginItems -OldExecutable $old -NewExecutable $new -RegistryPath $registryPath)
   $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($registryPath)
   try {
-    Assert-Entry ($key.GetValue('Agent Pulse') -eq ('"' + $new + '" --island-only')) 'Startup executable or arguments not migrated under the original identity.'
+    Assert-Entry ($key.GetValue('Agent Pulse') -eq ('"' + $new + '" --fixture-flag')) 'Startup executable or arguments not migrated under the original identity.'
     Assert-Entry ($null -eq $key.GetValue('Sonara')) 'Startup value name must remain stable for StartupApproved.'
     Assert-Entry ($key.GetValue('Unrelated') -eq '"C:\unrelated.exe" --keep') 'Unrelated startup entry changed.'
   } finally { $key.Dispose() }
   Restore-SonaraLoginItems -Changes $changes
   $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($registryPath,$true)
-  try { Assert-Entry ($key.GetValue('Agent Pulse') -eq ('"' + $old + '" --island-only')) 'Startup rollback failed.';$key.SetValue('Sonara','"C:\unrelated.exe"') } finally { $key.Dispose() }
+  try { Assert-Entry ($key.GetValue('Agent Pulse') -eq ('"' + $old + '" --fixture-flag')) 'Startup rollback failed.';$key.SetValue('Sonara','"C:\unrelated.exe"') } finally { $key.Dispose() }
   $changes = @(Update-SonaraLoginItems -OldExecutable $old -NewExecutable $new -RegistryPath $registryPath)
   $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($registryPath)
   try {
     Assert-Entry ($key.GetValue('Sonara') -eq '"C:\unrelated.exe"') 'Existing Sonara startup entry was overwritten.'
-    Assert-Entry ($key.GetValue('Agent Pulse') -eq ('"' + $new + '" --island-only')) 'Conflicting startup name should retain the owned old label.'
+    Assert-Entry ($key.GetValue('Agent Pulse') -eq ('"' + $new + '" --fixture-flag')) 'Conflicting startup name should retain the owned old label.'
   } finally { $key.Dispose() }
   Restore-SonaraLoginItems -Changes $changes
   $emptyPath = $registryPath + '-missing'

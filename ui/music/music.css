@@ -241,20 +241,6 @@
 .music-playlists-section .music-playlist{display:block;flex:0 0 calc((100% - 45px)/4);min-width:140px;cursor:inherit}.music-playlist img,.music-mode-art img{-webkit-user-drag:none}
 .music-view .music-search input:focus-visible{outline:none;box-shadow:none}.music-search:focus-within{border-color:var(--muted)}
 
-/* Spotify owns its official recommendations, library and playback controls. */
-.music-view.has-spotify-web-player .music-body{display:flex;flex-direction:column}
-.music-view.has-spotify-web-player .music-workspace-host{display:flex;flex:1;min-height:0;padding:0;overflow:hidden}
-.music-view.has-spotify-web-player :is(.music-bottom-row,.music-player-host,.music-lyrics-host,.music-library){display:none!important}
-.music-spotify-web-workspace{display:flex;flex:1;min-width:0;min-height:0;flex-direction:column;gap:12px}
-.music-spotify-web-toolbar{display:flex;align-items:center;justify-content:space-between;flex:none;gap:12px;min-height:38px}
-.music-spotify-web-tabs{display:flex;align-items:center;gap:6px;min-width:0}
-.music-spotify-web-toolbar button{border:1px solid var(--border);border-radius:12px;padding:8px 13px;color:var(--muted);background:color-mix(in srgb,var(--surface-raised) 75%,transparent);font:inherit;font-size:12px;white-space:nowrap}
-.music-spotify-web-tabs button[aria-current=page]{background:var(--accent-soft);border-color:var(--border-strong);color:var(--text)}
-.music-spotify-web-toolbar .music-spotify-browser{color:var(--accent-text);border-color:var(--border-strong)}
-.music-spotify-web-surface{display:flex;position:relative;flex:1;min-width:0;min-height:180px;flex-direction:column;align-items:center;justify-content:center;gap:12px;overflow:hidden;border:1px solid var(--border);border-radius:18px;background:var(--surface);color:var(--muted)}
-.music-spotify-web-surface p{max-width:80%;margin:0;text-align:center;font-size:13px;overflow-wrap:anywhere}
-.music-spotify-web-surface>button{border:1px solid var(--border-strong);border-radius:10px;background:var(--surface-raised);color:var(--text);padding:7px 13px;font:inherit}
-@media(max-width:700px){.music-spotify-web-toolbar{gap:8px;flex-wrap:wrap}.music-spotify-web-toolbar button{padding:7px 10px}}
 .music-volume-number{position:absolute;bottom:calc(100% - 5px);left:50%;transform:translateX(-50%);font-size:11px;font-variant-numeric:tabular-nums;font-weight:650;color:var(--text);pointer-events:none;text-shadow:0 1px 5px var(--bg)}
 @media(max-width:1100px){.music-discovery-modes{gap:8px}.music-discovery-mode{height:170px;padding:11px 8px}.music-discovery-mode strong{font-size:12px;gap:3px}.music-discovery-mode i{display:none}.music-discovery-mode small{font-size:9px}}
 @media(max-height:740px){.music-discovery-mode{height:155px}}
@@ -278,3 +264,5 @@
 .music-official-tabs .music-method{min-width:0;padding:9px 4px;justify-content:center;font-size:11px;white-space:nowrap}
 .music-official-methods>.music-method{width:100%}
 .music-official-methods[hidden],.music-official-tabs[hidden]{display:none!important}
+
+.music-player-bar .music-desktop-lyrics-toggle[aria-pressed="true"]{color:var(--accent-text);background:color-mix(in srgb,currentColor 15%,transparent);border-radius:50%}

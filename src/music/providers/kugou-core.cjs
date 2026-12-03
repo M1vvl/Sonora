@@ -1423,8 +1423,12 @@ async function handleKugouLyric(hash, albumAudioId, durationSec) {
   dl.searchParams.set('client', 'pc');
   dl.searchParams.set('id', String(candidate.id));
   dl.searchParams.set('accesskey', candidate.accesskey || '');
-  dl.searchParams.set('fmt', 'lrc');
   dl.searchParams.set('charset', 'utf8');
+  dl.searchParams.set('fmt', 'krc');
+  const timed = await requestJson(dl.toString(), {headers:KUGOU_HEADERS,timeoutMs:4500}).catch(() => null);
+  const krc = require('./kugou-lyric-format.cjs').decodeKrc(timed?.content);
+  if (/^\[\d+,\d+\].*<\d+,\d+,\d+>/m.test(krc)) return {provider:'kugou', hash:fileHash, krc, lyric:'', trans:''};
+  dl.searchParams.set('fmt', 'lrc');
   const lyricJson = await requestJson(dl.toString(), { headers: KUGOU_HEADERS });
   const lyric = decodeKugouLyricContent(lyricJson && lyricJson.content);
   return { provider: 'kugou', hash: fileHash, lyric, trans: '' };

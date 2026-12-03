@@ -1,5 +1,5 @@
 import type { Variants } from 'framer-motion';
-import { colorWithAlpha } from '../../utils/colorMix';
+import { colorWithAlpha } from './colorMix';
 import { isGlowBlurQuantized } from '../../utils/glowBlurQuantize';
 
 // src/components/visualizer/wordGlow.ts

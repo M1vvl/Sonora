@@ -27,7 +27,7 @@ async function runner() {
   const profile = fs.mkdtempSync(path.join(output, 'profile-'));
   const codexHome = path.join(profile, 'empty-codex'), claudeHome = path.join(profile, 'empty-claude');
   fs.mkdirSync(codexHome); fs.mkdirSync(claudeHome);
-  fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({interfaceTheme: 'electric-purple', islandEnabled: false, musicReactive: false, musicCover: false, islandEdge: 'off', launchAtLogin: false}));
+  fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({interfaceTheme: 'electric-purple', launchAtLogin: false}));
   const env = {...process.env, PULSE_MUSIC_AUTH_ROOT: root, PULSE_MUSIC_AUTH_OUTPUT: output, PULSE_MUSIC_AUTH_PROFILE: profile, CODEX_HOME: codexHome, CLAUDE_CONFIG_DIR: claudeHome};
   delete env.ELECTRON_RUN_AS_NODE;
   const result = await new Promise((resolve, reject) => {

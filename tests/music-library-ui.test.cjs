@@ -16,8 +16,22 @@ function fixture(overrides={}){
   const library=createLibrary({root,api,getQueue:()=>queue,onPlay:(song,value)=>{queue={songs:value.queue,songId:song.id};},onRemove:id=>{queue.songs=queue.songs.filter(song=>song.id!==id);},onClear:()=>{queue={songs:[],songId:null};}});
   return {dom,view,root,calls,timers,library,queue:()=>queue,flush(){for(const[id,value]of [...timers]){timers.delete(id);value.fn();}},close(){library.dispose();dom.window.close();}};
 }
-test('edge hover reads only on demand, expands paginated songs and returns without replacing the queue',async()=>{
-  const f=fixture();try{assert.equal(f.calls.length,0);f.library.activate();f.root.querySelector('.music-library-edge').dispatchEvent(new f.view.Event('pointerenter'));await settle();assert(f.library.getState().open);assert.equal(f.calls[0].action,'userPlaylists');assert.equal(f.root.querySelectorAll('[data-library-playlist]').length,2);f.root.querySelector('[data-library-playlist="10"]').click();await settle();assert.equal(f.root.querySelectorAll('[data-library-song]').length,3);assert.equal(f.queue().songId,'1');assert(f.library.getState().hasMoreSongs);f.root.querySelector('[data-library-action="more-songs"]').click();await settle();assert.equal(f.calls.at(-1).payload.offset,3);assert.equal(f.root.querySelectorAll('[data-library-song]').length,6);f.root.querySelector('[data-library-action="play"]').click();assert.equal(f.queue().songs.length,6);f.root.querySelector('[data-library-action="back"]').click();assert.equal(f.root.querySelectorAll('[data-library-playlist]').length,2);f.root.querySelector('.music-library').dispatchEvent(new f.view.Event('pointerleave'));assert.equal(f.timers.size,1);f.flush();assert(!f.library.getState().open);}finally{f.close();}
+test('sidebar opens a paged record shelf and isolates one sleeve before playback',async()=>{
+  const f=fixture();
+  try{
+    f.library.activate();f.library.open();await settle();
+    f.root.querySelector('[data-library-playlist="10"]').click();await settle();
+    const shelf=f.root.querySelector('.record-browser');
+    assert.equal(shelf.querySelectorAll('[data-record-index]').length,6);
+    assert.equal(f.calls.at(-1).payload.offset,3);
+    shelf.querySelector('[data-record-index="2"]').click();
+    assert.equal(f.queue().songId,'1');assert.equal(shelf.dataset.focused,'true');
+    shelf.querySelector('[data-record-back]').click();
+    assert.equal(shelf.dataset.focused,undefined);
+    shelf.querySelector('[data-record-index="2"]').click();
+    shelf.querySelector('[data-record-play]').click();await settle();
+    assert.equal(f.queue().songId,'3');assert.equal(f.queue().songs.length,6);
+  }finally{f.close();}
 });
 test('queue jump/remove/clear work and add-to-playlist lists only owned targets before a clicked mutation',async()=>{
   const f=fixture();try{f.library.activate();f.library.open('queue');f.root.querySelector('[data-library-song="3"]').click();assert.equal(f.queue().songId,'3');f.root.querySelector('[data-library-remove="2"]').click();assert.equal(f.queue().songs.length,5);f.root.querySelector('[data-library-action="clear"]').click();assert.equal(f.queue().songs.length,0);f.library.openAdd(songs[0]);await settle();assert.equal(f.root.querySelectorAll('[data-library-playlist]').length,1);assert.equal(f.calls.filter(value=>value.action==='playlistAdd').length,0);f.root.querySelector('[data-library-playlist="10"]').click();await settle();assert.deepEqual(f.calls.at(-1),{action:'playlistAdd',payload:{playlistId:'10',id:'1',source:'netease'}});assert(!f.library.getState().open);}finally{f.close();}

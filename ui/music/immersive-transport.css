@@ -23,9 +23,19 @@
 @media(max-width:850px){.music-stage-tools button[aria-label="重置舞台镜头"]{display:none}.music-stage-clock{font-size:10px}}
 
 .music-immersive .music-stage-track .music-disc{animation:none!important}
+.music-immersive :is(.music-immersive-home,.music-visual-trigger,.music-account-pill),
 .music-immersive .uses-stage-transport .music-player-bar{background:linear-gradient(145deg,rgb(255 255 255 / calc(.06 + var(--visual-glass,.2)*.22)),rgb(218 238 247 / calc(.04 + var(--visual-glass,.2)*.15)))}
 .music-transport-glass{position:relative;display:grid;place-items:center;width:28px;height:32px;color:#becbd0;cursor:pointer;flex:none}
 .music-transport-glass-popover{position:absolute;bottom:35px;right:-24px;display:flex;flex-direction:column;gap:10px;width:160px;padding:12px;border:1px solid #ffffff44;border-radius:12px;background:color-mix(in srgb,var(--surface) 75%,transparent);backdrop-filter:blur(16px);font-size:11px;opacity:0;visibility:hidden;pointer-events:none;transition:opacity 120ms ease}
 .music-transport-glass:hover .music-transport-glass-popover,.music-transport-glass:focus-within .music-transport-glass-popover{visibility:visible;opacity:1;pointer-events:auto}
 .music-transport-glass-popover::after{content:'';position:absolute;left:0;right:0;bottom:-12px;height:12px}
 .music-transport-glass input{width:100%;accent-color:var(--visual-accent)}
+
+.music-immersive :is(.music-immersive-home,.music-visual-trigger,.music-account-pill){
+  color:#f2f8fb;border:1px solid var(--frosted-glass-edge,#e7f6fc66);
+  box-shadow:var(--frosted-glass-shadow,inset 0 1px 1px #fff8,inset 0 -1px 1px #d1edf533,0 6px 24px #0002);
+  backdrop-filter:var(--frosted-glass-filter,blur(18px) saturate(125%));
+  text-shadow:0 1px 3px #0009;
+}
+.music-immersive :is(.music-immersive-home,.music-visual-trigger,.music-account-pill):active{transform:translateY(1px);box-shadow:inset 0 2px 4px #17212a55}
+.music-immersive :is(.music-immersive-home,.music-visual-trigger,.music-account-pill):focus-visible{outline:2px solid currentColor;outline-offset:3px}
