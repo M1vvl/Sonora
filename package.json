@@ -1,6 +1,6 @@
 {
   "name": "sonara",
-  "version": "0.3.48",
+  "version": "0.3.49",
   "description": "Sonara music, anime, and movie workspace",
   "main": "src/main.cjs",
   "author": "Sonara",

@@ -225,7 +225,7 @@ test('fullscreen uses only Escape and the transport toggle without a corner exit
 });
 
 test('solid lyric background starts without a renderer and can be saved from DIY',async()=>{
-  const f=immersiveFixture({settingsRequest:payload=>({settings:payload?.settings||{}})});
+  const f=immersiveFixture({settingsRequest:payload=>({settings:payload?.settings||{solidLyricBackground:true}})});
   try{
     await f.immersive.open();await settle();
     const host=f.view.document.querySelector('.music-immersive');

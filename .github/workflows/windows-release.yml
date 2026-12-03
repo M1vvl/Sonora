@@ -35,7 +35,7 @@ jobs:
       - if: steps.version.outputs.exists != 'True'
         run: npm ci
       - if: steps.version.outputs.exists != 'True'
-        run: node --test tests/music-account-location.test.cjs tests/app-updates.test.cjs tests/dashboard-startup-ui.test.cjs tests/music-immersive-integration.test.cjs tests/movies-ui.test.cjs tests/movies-categories.test.cjs
+        run: node --test tests/music-account-location.test.cjs tests/app-updates.test.cjs tests/dashboard-startup-ui.test.cjs tests/music-immersive-integration.test.cjs tests/music-visual-settings.test.cjs tests/movies-ui.test.cjs tests/movies-categories.test.cjs
       - if: steps.version.outputs.exists != 'True'
         name: Build portable application
         shell: pwsh

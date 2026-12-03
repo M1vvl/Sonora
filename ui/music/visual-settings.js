@@ -9,9 +9,9 @@
   'use strict';
   const PRESETS = Object.freeze(["cover", "latent"]);
   const DEFAULTS = Object.freeze({
-  "preset": "cover",
+  "preset": "latent",
   "visualEnabled": true,
-  "solidLyricBackground": true,
+  "solidLyricBackground": false,
   
   "transportGlass": 0.2,
   "lyricRenderer": "folia",
@@ -101,10 +101,10 @@
   "lyricTiltX": 0,
   "lyricTiltY": 0,
   "lyricTextureClarity": 1,
-  "lyricColorMode": "auto",
-  "lyricColor": "#7ec8d8",
-  "lyricHighlightMode": "auto",
-  "lyricHighlightColor": "#fff0b8",
+  "lyricColorMode": "custom",
+  "lyricColor": "#bfe2e8",
+  "lyricHighlightMode": "custom",
+  "lyricHighlightColor": "#f556a3",
   "lyricGlow": true,
   "lyricGlowLinked": true,
   "lyricGlowColor": "#9db8cf",
