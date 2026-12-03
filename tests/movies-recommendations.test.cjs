@@ -19,3 +19,14 @@ test('deck caps a visit and canceled late responses cannot change retained posit
   deck.seed([film(1),film(2)]);const pending=deck.request({offset:2});deck.cancel();finish({items:[film(3)],nextOffset:24,hasMore:true});await assert.rejects(pending,{name:'AbortError'});assert.equal(deck.getStatus().items,2);
   deck.seed([film(3),film(4)]);assert.equal(deck.getStatus().items,3);assert.equal((await deck.request({offset:2})).hasMore,false);deck.dispose();
 });
+
+test('available home films display before additional recommendations finish loading',async()=>{
+  let calls=0;
+  const deck=createRecommendations({loadPage:async()=>{calls++;return {items:[film(2)],hasMore:false};}});
+  deck.seed([film(1)]);
+  assert.deepEqual((await deck.request()).items.map(item=>item.id),['1']);
+  assert.equal(calls,0);
+  assert.deepEqual((await deck.request({offset:1})).items.map(item=>item.id),['2']);
+  assert.equal(calls,1);
+  deck.dispose();
+});

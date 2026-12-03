@@ -236,7 +236,6 @@
     }
     function movieMetalCard(raw,index){const item=remember(raw);return `<button type="button" class="movie-metal-card" data-movie-card="${esc(item.id)}" aria-label="查看${esc(item.title)}，评分${item.score?.toFixed(1)||''}">${poster(item,'',index<4?'eager':'lazy',index<2?'high':'auto')}<span class="anime-card-shade"></span><span class="anime-feature-copy"><strong>${esc(item.title)}</strong>${item.year?`<span class="movie-metal-description">${esc(item.year)}</span>`:''}<span class="anime-feature-bottom">${metrics(item)}<span class="anime-watch anime-watch-icon">${icon('play')}</span></span></span></button>`;}
     function gridCard(raw) { const item = remember(raw); return `<button class="anime-grid-card" data-item="${esc(item.id)}">${poster(item)}<span class="anime-grid-copy"><strong>${esc(item.title)}</strong><span>${metrics(item)}${item.tags[0] ? `<small>${esc(item.tags[0])}</small>` : ''}</span></span><span class="anime-grid-play">${icon('play')}</span></button>`; }
-    function catalogCount() { return state.total === null ? `已加载 ${state.catalog.length} 部${noun}` : `${state.total} 部${noun}`; }
     function renderFullHistory(){
       $('.anime-content').innerHTML=`<button class="anime-back" data-category="主页">${icon('back')}返回主页</button><div class="anime-results-heading"><h1>观看历史</h1>${state.history.length?'<button class="anime-quiet-button" data-action="history-clear">清空历史</button>':''}</div><div class="anime-full-history">${historyCards(state.historyLimit)||empty('暂无观看记录')}</div>${state.historyLimit<state.history.length?'<button class="anime-button" data-action="history-more">加载更多</button>':''}`;
       covers?.refresh();
@@ -244,12 +243,12 @@
     function regionRail(){
       return '<nav class="movies-region-rail" aria-label="电视剧制作地区">'+['','国剧','美剧','英剧','韩剧','日剧','港剧','台剧'].map(key=>`<button type="button" data-tv-region="${key}" aria-pressed="${state.tvRegion===key}">${key||'全部'}</button>`).join('')+'</nav>';
     }
-    function catalogHeading(showCount=true){
+    function catalogHeading(){
       const tv=movies&&state.category==='电视剧'&&!state.query;
-      return `<div class="anime-results-heading${tv?' movies-tv-heading':''}"><div><span class="anime-eyebrow">${movies?'DISCOVER MOVIES':'DISCOVER ANIME'}</span><h1>${esc(state.query ? `“${state.query}”的搜索结果` : state.category)}</h1></div>${tv?regionRail():''}${showCount?`<span data-catalog-count>${catalogCount()}</span>`:''}</div>`;
+      return `<div class="anime-results-heading${tv?' movies-tv-heading':''}"><div><span class="anime-eyebrow">${movies?'DISCOVER MOVIES':'DISCOVER ANIME'}</span><h1>${esc(state.query ? `“${state.query}”的搜索结果` : state.category)}</h1></div>${tv?regionRail():''}</div>`;
     }
     function renderCatalogStatus(markup){
-      $('.anime-content').innerHTML=(movies&&state.category==='电视剧'&&!state.query?catalogHeading(false):'')+markup;
+      $('.anime-content').innerHTML=(movies&&state.category==='电视剧'&&!state.query?catalogHeading():'')+markup;
       revealRegion();
     }
     function revealRegion(){
@@ -373,7 +372,7 @@
         if (more && $('.anime-catalog-grid')) {
           $('.anime-catalog-grid').insertAdjacentHTML('beforeend', added.map(gridCard).join(''));
           covers?.refresh();
-          $('[data-catalog-count]').textContent = catalogCount(); refreshPagination();
+          refreshPagination();
         } else render();
       } catch (error) {
         if (sequence === activeRequest && !state.disposed) {

@@ -14,7 +14,8 @@ function createRecommendations({loadPage,remember=value=>value,random=Math.rando
   async function request(payload={}){
     if(disposed)throw new Error('影视推荐已关闭');
     const offset=Math.min(maxItems,Math.max(0,Math.floor(Number(payload.offset)||0))),ticket=revision;
-    if(offset+batchSize<=items.length||ended)return snapshot(offset);
+    if(ended&&!items.length){cursor=0;ended=false;}
+    if(offset<items.length||ended)return snapshot(offset);
     if(pending){await pending;if(disposed||ticket!==revision)throw Object.assign(new Error('影视推荐已取消'),{name:'AbortError'});return request(payload);}
     const task=(async()=>{
       // At most three source pages per gesture; sparse scores cannot cause an

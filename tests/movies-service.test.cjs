@@ -89,3 +89,18 @@ test('transient source failures retry once, repeated failures cool down and manu
   const rules=await f.service.request('rules');assert(rules.rules[0].retryAt>Date.now());
   broken=false;await f.service.request('probeSources');const recovered=await f.service.request('searchSource',{ruleId:'a',keyword:'恢复'});assert.equal(recovered.items.length,1);assert(calls>6);
 });
+
+test('an empty high-score feed falls back to films already available on the home page',async t=>{
+  const f=await fixture(t,{fetchImpl:async url=>{
+    const u=new URL(url);
+    if(u.hostname==='movie.douban.com'){
+      if(u.searchParams.get('tag')==='豆瓣高分')return json({subjects:[]});
+      return json({subjects:[{id:'film1',title:'高分正片',rate:'8.7'},{id:'tv1',title:'同名剧',rate:'9.2',is_tv:true}]});
+    }
+    return json({class:[],list:[]});
+  }});
+  const home=await f.service.request('home');
+  assert.deepEqual(home.featured.map(item=>item.title),['高分正片']);
+  const result=await f.service.request('recommendations');
+  assert.deepEqual(result.items.map(item=>item.title),['高分正片']);
+});

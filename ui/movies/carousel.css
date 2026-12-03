@@ -27,3 +27,9 @@
 .movies-view .movie-metal-card:active:not(:disabled){transform:none}
 .movie-carousel-viewport img{-webkit-user-drag:none;user-select:none}
 .movie-carousel-viewport{scroll-behavior:auto}
+
+.movies-view .anime-featured:has(.movie-carousel[data-unavailable=true]){
+  grid-template-rows:auto minmax(250px,392px);
+}
+.movie-carousel-viewport[hidden]{display:none}
+.movie-carousel[data-empty=true] .movie-carousel-status{text-align:left;margin-inline:4px}
