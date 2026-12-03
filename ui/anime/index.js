@@ -241,7 +241,7 @@
       covers?.refresh();
     }
     function regionRail(){
-      return '<nav class="movies-region-rail" aria-label="电视剧制作地区">'+['','国剧','美剧','英剧','韩剧','日剧','港剧','台剧'].map(key=>`<button type="button" data-tv-region="${key}" aria-pressed="${state.tvRegion===key}">${key||'全部'}</button>`).join('')+'</nav>';
+      return '<nav class="movies-region-rail" aria-label="电视剧制作地区">'+['','国剧','美剧','英剧','韩剧','日剧'].map(key=>`<button type="button" data-tv-region="${key}" aria-pressed="${state.tvRegion===key}">${key||'全部'}</button>`).join('')+'</nav>';
     }
     function catalogHeading(){
       const tv=movies&&state.category==='电视剧'&&!state.query;

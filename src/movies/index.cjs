@@ -7,7 +7,7 @@ const {createState,normalizeSource}=require('./state.cjs');
 const {httpURL,playableURL,parseVod,parsePage,groupItems,apiURL,text}=require('./cms.cjs');
 const {createCache}=require('./cache.cjs');
 const {resolveCategoryTypes,categoryPage,categoryHasMore,doubanCategory}=require('./categories.cjs');
-const {createRecommendations}=require('./recommendations.cjs');
+const {createRecommendations,parseDoubanChart}=require('./recommendations.cjs');
 const {regions,tvRegionTypes,matchesRegion,isFilm}=require('./kinds.cjs');
 const CATEGORIES=['主页','热门','电影','电视剧','动作','喜剧','科幻','悬疑','爱情','恐怖','动画','纪录片'];
 const clone=value=>structuredClone(value),abort=()=>Object.assign(new Error('影视请求已取消'),{name:'AbortError'});
@@ -19,22 +19,16 @@ function createMoviesService({dataDir,fetchImpl=globalThis.fetch,onHistoryChange
   }});
   const quality=require('../media-stream/quality-probe.cjs').createQualityProbe({request:(url,options)=>network.request(url,options),now});
   const recommendedFilms=items=>items.filter(item=>isFilm(item)&&item.score>=7.5).map(item=>({...item,filmOnly:true}));
-  let fallbackStart=null;
-  const recommendations=createRecommendations({remember,loadPage:async offset=>{
-    const ticket=generation,limit=24;
-    if(offset===0)fallbackStart=null;
-    if(fallbackStart===null){
-      try{
-        const url=`https://movie.douban.com/j/search_subjects?type=movie&tag=${encodeURIComponent('豆瓣高分')}&sort=rank&page_limit=${limit}&page_start=${offset}`;
-        const data=await network.json(url,{headers:{'User-Agent':BROWSER_UA,Referer:'https://movie.douban.com/'}});check(ticket);
-        if(!Array.isArray(data.subjects))throw new Error('推荐返回格式错误');
-        const items=data.subjects.slice(0,limit).filter(raw=>!Number(raw.is_tv)&&raw.type!=='tv').map(raw=>({id:'douban:'+text(raw.id,100),title:text(raw.title,300),cover:(()=>{try{return httpURL(raw.cover);}catch{return '';}})(),score:Number(raw.rate)||0,tags:['电影'],summary:'',alternatives:[]})).filter(item=>item.title);
-        if(data.subjects.length)return {items:recommendedFilms(items),nextOffset:offset+data.subjects.length,hasMore:true};
-      }catch(error){if(error.name==='AbortError'||ticket!==generation)throw error;}
-      fallbackStart=offset;
-    }
-    const result=await catalog({category:'电影',offset:offset-fallbackStart});check(ticket);
-    return {...result,nextOffset:fallbackStart+result.nextOffset,items:recommendedFilms(result.items)};
+  const recommendations=createRecommendations({remember,loadRanking:async()=>{
+    const ticket=generation;
+    const pages=await Promise.all(Array.from({length:10},async(_,index)=>{
+      const html=await network.text(`https://movie.douban.com/top250?start=${index*25}`,{
+        headers:{'User-Agent':BROWSER_UA,Referer:'https://movie.douban.com/'}
+      });
+      check(ticket);
+      return parseDoubanChart(html);
+    }));
+    return pages.flat();
   }});
   const rules=()=>state.data.sources.map(source=>({...source,baseURL:source.url,version:'CMS',...health.get(source.id)}));
   const byId=id=>{const source=state.data.sources.find(entry=>entry.id===id);if(!source)throw new Error('片源不存在或已删除');return source;};
@@ -169,7 +163,6 @@ function createMoviesService({dataDir,fetchImpl=globalThis.fetch,onHistoryChange
       case 'home':{
         const result=await catalog({category:'热门'});
         const featured=recommendedFilms(result.items).sort((a,b)=>b.score-a.score).slice(0,5);
-        recommendations.seed(featured);
         return {...result,hot:result.items.slice(0,12),featured,...history.snapshot()};
       }
       case 'catalog':return catalog(payload);

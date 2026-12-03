@@ -90,17 +90,19 @@ test('transient source failures retry once, repeated failures cool down and manu
   broken=false;await f.service.request('probeSources');const recovered=await f.service.request('searchSource',{ruleId:'a',keyword:'恢复'});assert.equal(recovered.items.length,1);assert(calls>6);
 });
 
-test('an empty high-score feed falls back to films already available on the home page',async t=>{
+test('the historical movie chart loads ten source pages before sorting the first deck page',async t=>{
+  const calls=[];
   const f=await fixture(t,{fetchImpl:async url=>{
-    const u=new URL(url);
-    if(u.hostname==='movie.douban.com'){
-      if(u.searchParams.get('tag')==='豆瓣高分')return json({subjects:[]});
-      return json({subjects:[{id:'film1',title:'高分正片',rate:'8.7'},{id:'tv1',title:'同名剧',rate:'9.2',is_tv:true}]});
-    }
-    return json({class:[],list:[]});
+    const page=Number(new URL(url).searchParams.get('start'))/25;
+    calls.push(page);
+    return new Response(`<ol class="grid_view"><li><div class="item">
+      <div class="hd"><a href="https://movie.douban.com/subject/${10000+page}/"><span class="title">影片${page}</span></a></div>
+      <span class="rating_num">${page===9?9.9:8}</span>
+      </div></li></ol>`);
   }});
-  const home=await f.service.request('home');
-  assert.deepEqual(home.featured.map(item=>item.title),['高分正片']);
   const result=await f.service.request('recommendations');
-  assert.deepEqual(result.items.map(item=>item.title),['高分正片']);
+  assert.equal(new Set(calls).size,10);
+  assert.equal(result.items[0].title,'影片9');
+  assert.equal(result.items.length,10);
+  assert.equal(result.hasMore,false);
 });

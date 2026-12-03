@@ -33,7 +33,7 @@
   "intensity": 0.85,
   "depth": 0.2,
   "coverResolution": 384,
-  "libraryMode": "sidebar",
+  "libraryMode": "stage",
   "libraryDynamic": true,
   "libraryWidth": 320,
   "libraryRadius": 20,
@@ -70,10 +70,10 @@
   "shelfDetailOffsetX": 0,
   "shelfDetailOffsetY": 0,
   "shelfDetailOffsetZ": 0,
-  "shelfDetailScale": 1.35,
+  "shelfDetailScale": 1.08,
   "shelfDetailAngleX": 0,
-  "shelfDetailAngleY": -13,
-  "shelfDetailRowGap": 1,
+  "shelfDetailAngleY": -8,
+  "shelfDetailRowGap": 1.14,
   "shelfDetailOpenDuration": 0.6,
   "shelfDetailCloseDuration": 0.18,
   "shelfDetailRowDuration": 0.72,
@@ -135,372 +135,6 @@
       "背景缩放",
       0.55,
       1.65,
-      0.01
-    ],
-    [
-      "Emily 封面",
-      "intensity",
-      "律动强度",
-      0,
-      2,
-      0.05
-    ],
-    [
-      "Emily 封面",
-      "depth",
-      "画面景深",
-      0,
-      1,
-      0.05
-    ],
-    [
-      "Emily 封面",
-      "coverResolution",
-      "封面清晰度",
-      128,
-      384,
-      128
-    ],
-    [
-      "Emily 封面",
-      "point",
-      "点大小",
-      0.2,
-      3,
-      0.05
-    ],
-    [
-      "Emily 封面",
-      "speed",
-      "运动速度",
-      0,
-      3,
-      0.05
-    ],
-    [
-      "Emily 封面",
-      "twist",
-      "扭曲",
-      0,
-      2,
-      0.05
-    ],
-    [
-      "Emily 封面",
-      "color",
-      "颜色增强",
-      0.2,
-      2,
-      0.05
-    ],
-    [
-      "Emily 封面",
-      "scatter",
-      "粒子散开",
-      0,
-      2,
-      0.05
-    ],
-    [
-      "Emily 封面",
-      "bgFade",
-      "暗部抑制",
-      0,
-      1,
-      0.02
-    ],
-    [
-      "Emily 封面",
-      "bloomStrength",
-      "辉光强度",
-      0,
-      2,
-      0.02
-    ],
-    [
-      "Emily 封面",
-      "bloomSize",
-      "辉光半径",
-      1,
-      5,
-      0.05
-    ],
-    [
-      "Emily 封面",
-      "bloom",
-      "辉光",
-      "toggle"
-    ],
-    [
-      "Emily 封面",
-      "visualTintMode",
-      "粒子染色",
-      {
-        "cover": "封面原色",
-        "custom": "自定义"
-      }
-    ],
-    [
-      "Emily 封面",
-      "visualTintColor",
-      "染色颜色",
-      "color"
-    ]
-  ],
-  "library": [
-    [
-      "显示方式",
-      "libraryMode",
-      "歌单架",
-      {
-        "off": "关闭",
-        "stage": "立体歌单"
-      }
-    ],
-    [
-      "显示方式",
-      "libraryDynamic",
-      "展开动画",
-      "toggle"
-    ],
-    [
-      "外观与位置",
-      "libraryWidth",
-      "一级侧栏宽度",
-      260,
-      420,
-      10
-    ],
-    [
-      "外观与位置",
-      "libraryRadius",
-      "一级侧栏圆角",
-      0,
-      30,
-      1
-    ],
-    [
-      "外观与位置",
-      "libraryOpacity",
-      "一级侧栏透明度",
-      0.2,
-      1,
-      0.02
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfSize",
-      "整体尺寸",
-      0.65,
-      1.45,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfOffsetX",
-      "水平位移",
-      -1.2,
-      1.2,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfOffsetY",
-      "垂直位移",
-      -0.9,
-      0.9,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfOffsetZ",
-      "前后位移",
-      -0.9,
-      0.9,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfAngleY",
-      "歌单转角",
-      -60,
-      60,
-      1
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfOpacity",
-      "卡片透明",
-      0.25,
-      1.0,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfBgOpacity",
-      "卡片底色透明",
-      0.25,
-      0.98,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfDetailOffsetX",
-      "详情水平",
-      -4.8,
-      4.8,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfDetailOffsetY",
-      "详情垂直",
-      -3.6,
-      3.6,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfDetailOffsetZ",
-      "详情前后",
-      -3.6,
-      3.6,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfDetailScale",
-      "详情尺寸",
-      0.72,
-      1.35,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfDetailAngleX",
-      "详情俯仰",
-      -24.0,
-      24.0,
-      1
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfDetailAngleY",
-      "详情转角",
-      -28.0,
-      28.0,
-      1
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfDetailRowGap",
-      "歌曲间距",
-      0.72,
-      1.32,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfDetailOpenDuration",
-      "详情展开时长",
-      0.12,
-      1.2,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfDetailCloseDuration",
-      "详情收起时长",
-      0.08,
-      0.8,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfDetailRowDuration",
-      "歌曲展开时长",
-      0.16,
-      1.6,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfDetailIntroStrength",
-      "详情入场幅度",
-      0.0,
-      1.8,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfDetailParallax",
-      "详情视差",
-      0.0,
-      1.8,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfSummonOpenDuration",
-      "唤出时长",
-      0.08,
-      2.0,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfSummonCloseDuration",
-      "隐退时长",
-      0.08,
-      1.6,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfSummonSlide",
-      "唤出滑动距离",
-      0.0,
-      4.0,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfSummonStagger",
-      "层间延迟",
-      0.0,
-      3.0,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfSummonScale",
-      "入场缩放",
-      0.0,
-      3.0,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfSummonParallax",
-      "入场视差",
-      0.0,
-      2.5,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfCameraEnterSpeed",
-      "镜头进入速度",
-      0.2,
-      1.5,
-      0.01
-    ],
-    [
-      "立体歌单 · 原版",
-      "shelfCameraExitSpeed",
-      "镜头退出速度",
-      0.2,
-      1.5,
       0.01
     ]
   ],
@@ -877,10 +511,15 @@
   const labels = Object.freeze({
   "cover": "Emily 专辑封面", "latent":"隐现"
 });
+  const fixedCoverFields = new Set([
+    'intensity', 'depth', 'coverResolution', 'point', 'speed', 'twist', 'color',
+    'scatter', 'bgFade', 'bloomStrength', 'bloomSize', 'bloom', 'visualTintMode', 'visualTintColor'
+  ]);
   function normalize(input = {}) {
     const value = {...DEFAULTS};
     if (!input || typeof input !== 'object' || Array.isArray(input)) return value;
     for (const key of Object.keys(value)) {
+      if (fixedCoverFields.has(key) || key.startsWith('library') || key.startsWith('shelf')) continue;
       const saved = input[key];
       const candidate = key === 'translationMode' && ['double','multi'].includes(saved) ? 'current'
         : key === 'preset' && saved === 'topography' ? 'latent'
@@ -899,7 +538,6 @@
       value[key] = Math.round(value[key]);
     }
     if (input.lyricMotionStyle === 'stable') value.lyricMotionStyle = 'smooth';
-    if (input.libraryMode === 'sidebar') value.libraryMode = 'stage';
     // Version one used 27 as its untouched default. A version-two user can
     // explicitly select 27 again without the migration changing it on reopen.
     if ((Number(input.sourceSchemaVersion) || 1) < 2 && input.fontSize === 27) value.fontSize = 20;

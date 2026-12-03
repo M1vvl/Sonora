@@ -1,11 +1,9 @@
 const regions={
-  '国剧':{type:/^(国产剧|国产电视剧|内地剧|大陆剧)$/,area:/^(中国大陆|中国内地|大陆|内地|中国)$/,tag:'国产剧'},
+  '国剧':{type:/^(国产剧|国产电视剧|内地剧|大陆剧|港剧|香港剧|台剧|台湾剧|臺灣劇|港台剧)$/,area:/^(中国大陆|中国内地|大陆|内地|中国|中国香港|香港|中国台湾|中国台灣|台湾|台灣|臺灣)$/,tag:'国产剧'},
   '美剧':{type:/^(美剧|美国剧)$/,area:/^(美国|美國|USA|US|United States)$/i,tag:'美剧'},
   '英剧':{type:/^(英剧|英国剧)$/,area:/^(英国|英國|UK|United Kingdom)$/i,tag:'英剧'},
   '韩剧':{type:/^(韩剧|韩国剧)$/,area:/^(韩国|韓國|South Korea)$/i,tag:'韩剧'},
   '日剧':{type:/^(日剧|日本剧)$/,area:/^(日本|Japan)$/i,tag:'日剧'},
-  '港剧':{type:/^(港剧|香港剧)$/,area:/^(中国香港|香港)$/,tag:'港剧'},
-  '台剧':{type:/^(台剧|台湾剧|臺灣劇)$/,area:/^(中国台湾|台湾|台灣|臺灣)$/,tag:'台剧'}
 };
 function tvRegionTypes(classes,region,all){
   const rule=regions[region];

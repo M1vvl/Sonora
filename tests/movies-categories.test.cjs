@@ -50,3 +50,11 @@ test('movie recommendations reject series markers, episodic sources and non-film
   assert.ok(isFilm(movie));
   for(const patch of [{tags:['欧美剧']},{title:'爱，死亡和机器人 第一季'},{title:"爱，死亡和机器人 第b'\\xe4\\xb8\\x80季"},{lines:[{episodes:[{title:'第01集'},{title:'第02集'}]}]}]) assert.equal(isFilm({...movie,...patch}),false);
 });
+
+test('Hong Kong and Taiwan television are included with mainland titles under 国剧',()=>{
+  const {matchesRegion}=require('../src/movies/kinds.cjs');
+  for(const item of [{area:'中国大陆'},{area:'中国香港'},{area:'中国台湾'},{tags:['香港剧']},{tags:['台湾剧']}]){
+    assert.equal(matchesRegion(item,'国剧'),true);
+  }
+  assert.equal(matchesRegion({area:'韩国',tags:['港台剧']},'国剧'),false);
+});

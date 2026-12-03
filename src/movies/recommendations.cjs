@@ -1,36 +1,61 @@
 'use strict';
+const {JSDOM}=require('jsdom');
+const {httpURL}=require('./cms.cjs');
 
-// A bounded append-only visit deck. Shuffle only newly discovered films;
-// earlier positions must keep their identity when the viewer scrolls back.
-function createRecommendations({loadPage,remember=value=>value,random=Math.random,maxItems=120,batchSize=12}={}){
-  const items=[],seen=new Set();let cursor=0,ended=false,pending=null,disposed=false,revision=0;
-  function add(values){
-    const fresh=(Array.isArray(values)?values:[]).filter(item=>item&&item.id&&Number.isFinite(Number(item.score))&&Number(item.score)>=7.5&&!seen.has(String(item.id))&&seen.add(String(item.id)));
-    for(let index=fresh.length-1;index>0;index--){const draw=Math.max(0,Math.min(.999999999,Number(random())||0)),target=Math.floor(draw*(index+1));[fresh[index],fresh[target]]=[fresh[target],fresh[index]];}
-    const accepted=fresh.slice(0,Math.max(0,maxItems-items.length));remember(accepted);items.push(...accepted);
-    if(items.length>=maxItems)ended=true;
-  }
-  function snapshot(offset){return {items:structuredClone(items.slice(offset,offset+batchSize)),nextOffset:Math.min(items.length,offset+batchSize),hasMore:!ended||offset+batchSize<items.length,exhausted:ended&&offset+batchSize>=items.length,limit:batchSize};}
-  async function request(payload={}){
-    if(disposed)throw new Error('影视推荐已关闭');
-    const offset=Math.min(maxItems,Math.max(0,Math.floor(Number(payload.offset)||0))),ticket=revision;
-    if(ended&&!items.length){cursor=0;ended=false;}
-    if(offset<items.length||ended)return snapshot(offset);
-    if(pending){await pending;if(disposed||ticket!==revision)throw Object.assign(new Error('影视推荐已取消'),{name:'AbortError'});return request(payload);}
-    const task=(async()=>{
-      // At most three source pages per gesture; sparse scores cannot cause an
-      // unbounded hidden request loop. A later swipe can continue the cursor.
-      for(let attempt=0;attempt<3&&!ended&&items.length<offset+batchSize;attempt++){
-        const page=await loadPage(cursor);
-        if(disposed||ticket!==revision)throw Object.assign(new Error('影视推荐已取消'),{name:'AbortError'});
-        const next=Number(page.nextOffset);add(page.items);
-        if(!page.hasMore||!Number.isSafeInteger(next)||next<=cursor)ended=true;
-        else cursor=next;
-      }
-    })();
-    pending=task;
-    try{await task;return snapshot(offset);}finally{if(pending===task)pending=null;}
-  }
-  return {request,seed:values=>{if(!disposed)add(values);},cancel(){revision++;},dispose(){disposed=true;revision++;items.length=0;seen.clear();},getStatus:()=>({items:items.length,cursor,ended,pending:!!pending})};
+function parseDoubanChart(html){
+  const {window}=new JSDOM(html);
+  try{
+    const rows=window.document.querySelectorAll('ol.grid_view li .item');
+    if(!rows.length)throw new Error('豆瓣电影榜暂未返回可用条目');
+    return Array.from(rows,row=>{
+      const link=row.querySelector('.hd a[href]');
+      const id=/^https:\/\/movie\.douban\.com\/subject\/(\d+)\/?$/.exec(link?.getAttribute('href')||'')?.[1];
+      const title=link?.querySelector('.title')?.textContent.trim();
+      const score=Number(row.querySelector('.rating_num')?.textContent);
+      if(!id||!title||!Number.isFinite(score)||score<7.5||score>10)return null;
+      let cover='';
+      try{cover=httpURL(row.querySelector('.pic img')?.getAttribute('src'));}catch{}
+      const year=/\b(?:18|19|20)\d{2}\b/.exec(row.querySelector('.bd p')?.textContent||'')?.[0]||'';
+      return {id:'douban:'+id,title,score,cover,year,tags:['电影'],summary:'',alternatives:[],filmOnly:true};
+    }).filter(Boolean);
+  }finally{window.close();}
 }
-module.exports={createRecommendations};
+
+// Sort one complete snapshot so a later page cannot insert a higher score
+// before cards the user is already browsing.
+function createRecommendations({loadRanking,remember=value=>value,batchSize=12}={}){
+  let items=null,pending=null,disposed=false,revision=0;
+  function check(ticket){
+    if(disposed||ticket!==revision)throw Object.assign(new Error('影视推荐已取消'),{name:'AbortError'});
+  }
+  async function request(payload={}){
+    check(revision);
+    const ticket=revision;
+    if(!items){
+      if(!pending){
+        const task=Promise.resolve().then(()=>{check(ticket);return loadRanking();}).then(rows=>{
+          check(ticket);
+          const seen=new Set();
+          items=rows.filter(row=>row.id&&row.score>=7.5&&row.score<=10)
+            .sort((a,b)=>b.score-a.score)
+            .filter(row=>!seen.has(row.id)&&seen.add(row.id));
+        }).finally(()=>{if(pending===task)pending=null;});
+        pending=task;
+      }
+      await pending;
+      check(ticket);
+    }
+    const offset=Math.min(items.length,Math.max(0,Math.floor(Number(payload.offset)||0)));
+    const page=items.slice(offset,offset+batchSize);
+    const nextOffset=offset+page.length;
+    remember(page);
+    const hasMore=nextOffset<items.length;
+    return {items:structuredClone(page),nextOffset,hasMore,exhausted:!hasMore,limit:batchSize};
+  }
+  return {
+    request,cancel(){revision++;pending=null;},
+    dispose(){disposed=true;revision++;items=null;pending=null;},
+    getStatus:()=>({items:items?.length||0,ended:items!==null,pending:!!pending})
+  };
+}
+module.exports={createRecommendations,parseDoubanChart};
